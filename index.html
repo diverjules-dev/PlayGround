@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101a17">
+<title>WILDER — The Long Way Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game-shell">
+  <canvas id="world" aria-label="Wilderness survival game"></canvas>
+  <div class="vignette"></div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">W</span><div><b>WILDER</b><small>THE LONG WAY HOME</small></div></div>
+    <div class="route"><span class="route-label">ROUTE 07 · NORTHBOUND</span><div class="route-track"><i id="route-progress"></i><span>✦</span></div><small id="distance-label">0.0 km to shelter</small></div>
+    <button class="icon-btn" id="sound-btn" aria-label="Toggle sound">♫</button>
+  </header>
+  <section class="status-panel">
+    <div class="status-title"><span class="live-dot"></span> FIELD STATUS <span id="weather">— DUSKFALL</span></div>
+    <div class="meter"><div class="meter-head"><span>VITALITY</span><b id="health-value">100</b></div><div class="meter-line"><i id="health-fill"></i></div></div>
+    <div class="meter"><div class="meter-head"><span>STAMINA</span><b id="stamina-value">100</b></div><div class="meter-line stamina"><i id="stamina-fill"></i></div></div>
+    <div class="inventory"><div class="inv-item"><span class="inv-icon">⌁</span><b id="wood-count">0</b><small>WOOD</small></div><div class="inv-item"><span class="inv-icon">✧</span><b id="scrap-count">0</b><small>SCRAP</small></div><div class="inv-item"><span class="inv-icon">◈</span><b id="herb-count">0</b><small>HERBS</small></div></div>
+    <button class="craft-open" id="craft-open"><span>✣</span> FIELD CRAFTING <kbd>C</kbd></button>
+  </section>
+  <div class="threat" id="threat"><span class="threat-icon">!</span><div><b>THE DEAD ARE NEAR</b><small>Keep moving. Stay quiet.</small></div><div class="threat-bars"><i></i><i></i><i></i></div></div>
+  <div class="world-hint" id="world-hint"><span>✦</span><b>TRAIL MARKER</b><small>Keep heading north to find shelter</small></div>
+  <div class="toast" id="toast"></div>
+  <section class="bottom-hud">
+    <div class="objective"><small>YOUR NEXT MILE</small><b id="objective-text">Follow the old trail north</b><div class="obj-progress"><i id="objective-fill"></i></div></div>
+    <div class="weapon"><span class="weapon-symbol" id="weapon-symbol">╱</span><div><small>CURRENT TOOL</small><b id="weapon-name">HANDS</b></div><span class="weapon-key">1</span></div>
+  </section>
+  <div class="touch-controls">
+    <div class="joystick" id="joystick"><div class="joy-ring"><div class="joy-knob" id="joy-knob"></div></div><span>MOVE</span></div>
+    <div class="action-controls"><button class="touch-action jump" id="jump-btn"><span>↑</span><small>JUMP</small></button><button class="touch-action attack" id="attack-btn"><span id="attack-icon">✕</span><small id="attack-label">STRIKE</small></button><button class="touch-action gather" id="gather-btn"><span>＋</span><small>GATHER</small></button></div>
+  </div>
+  <div class="craft-backdrop" id="craft-backdrop"><section class="craft-panel"><button class="close-craft" id="craft-close">×</button><small class="eyebrow">MAKE IT THROUGH THE NIGHT</small><h2>FIELD CRAFTING</h2><p>Use what the trail gives you. Every tool buys a little more time.</p><div class="recipe-list" id="recipe-list"></div><div class="craft-foot">Collect materials along the trail <span>ESC TO CLOSE</span></div></section></div>
+  <div class="intro" id="intro"><div class="intro-grain"></div><div class="intro-card"><div class="intro-overline"><span></span> A NOMADIC SURVIVAL JOURNEY <span></span></div><h1>THE LONG<br><em>WAY HOME.</em></h1><p>The roads went quiet a long time ago. Keep your feet moving, make what you can, and don't let them catch your scent.</p><div class="intro-meta"><span>✦ &nbsp;WILDERNESS, SOMEWHERE NORTH</span><span>DAY 07 &nbsp;·&nbsp; 18:42</span></div><button id="start-btn" class="start-btn">BEGIN THE JOURNEY <span>↗</span></button><div class="intro-controls"><span>WASD / ARROWS <i>MOVE</i></span><span>SPACE <i>JUMP</i></span><span>CLICK <i>STRIKE</i></span></div></div><div class="intro-side">07<br><span>THE LAST ROUTE</span></div></div>
+  <div class="game-over" id="game-over"><div class="intro-card"><div class="intro-overline">THE TRAIL GOES QUIET</div><h2>NOT THIS<br><em>TIME.</em></h2><p>You made it <b id="run-distance">0</b> meters. The north is still out there.</p><button id="retry-btn" class="start-btn">WALK AGAIN <span>↗</span></button></div></div>
+</main>
+<script src="game.js"></script>
+</body>
+</html>
