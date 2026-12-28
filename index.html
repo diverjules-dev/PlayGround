@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#050b1c">
+  <meta name="description" content="Firework-er — a high-octane royal pyrotechnic arena shooter. Suit up, pack your Holo-Pack, and light up the night.">
+  <title>Firework-er · Royal Pyrotechnic Marines</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308122b'/%3E%3Cpath d='M32 7l5.8 17.4L55 19.5 42.8 31.6 49 49 32 39.6 15 49l6.2-17.4L9 19.5l17.2 4.9z' fill='%23ffd257'/%3E%3Ccircle cx='32' cy='31' r='6' fill='%23ff4f9a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="menu">
+  <canvas id="game-canvas" aria-hidden="true"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- ============================== TOP BAR ============================== -->
+  <header id="topbar">
+    <button class="brand" data-nav="menu" aria-label="Firework-er — return to base">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/><path d="M24 5l4.4 13.1L42 14.6 31.8 24 42 33.4l-13.6-3.5L24 43l-4.4-13.1L6 33.4 16.2 24 6 14.6l13.6 3.5z" fill="currentColor"/><circle cx="24" cy="24" r="5" fill="#08122b"/></svg>
+      </span>
+      <span class="brand-text">FIREWORK<span>-</span>ER</span>
+    </button>
+    <nav id="main-nav" aria-label="Primary navigation">
+      <button class="nav-btn" data-nav="menu">PLAY</button>
+      <button class="nav-btn" data-nav="armory">ARMORY</button>
+      <button class="nav-btn" data-nav="suit">SUIT LAB</button>
+      <button class="nav-btn" data-nav="achievements">ACHIEVEMENTS</button>
+      <button class="nav-btn nav-archive" data-nav="archive">ARCHIVE <span class="nav-tag" id="nav-archive-tag">SEALED</span></button>
+      <button class="nav-btn nav-redeem" id="nav-redeem">REDEEM CODE</button>
+    </nav>
+    <button id="sound-toggle" class="sound-btn" aria-label="Toggle sound" title="Toggle sound">
+      <span class="sound-on">♪</span><span class="sound-off">×</span>
+    </button>
+  </header>
+
+  <!-- ============================== SCREENS ============================== -->
+  <main id="screens">
+    <!-- MENU -->
+    <section id="screen-menu" class="screen screen-menu active" aria-label="Main menu">
+      <div class="menu-wrap">
+        <div class="menu-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span>ROYAL PYROTECHNIC MARINE CORPS<span class="eyebrow-line"></span></div>
+          <h1 class="logo" aria-label="Firework-er"><span class="logo-fire">FIREWORK</span><span class="logo-dash">-</span><span class="logo-er">ER</span></h1>
+          <p class="tagline">Suit up in full colour. Pack the Holo-Pack. <strong>Turn the Gala grounds into a blaze of royal fireworks.</strong></p>
+          <div class="menu-actions">
+            <button class="btn btn-primary btn-hero" id="btn-deploy"><span class="btn-hero-icon">▶</span><span><b>DEPLOY MARINE</b><small>Survive the 10-wave Royal Gala Tour</small></span></button>
+            <button class="btn btn-outline" id="menu-redeem">REDEEM CODE</button>
+          </div>
+          <div class="menu-links">
+            <button class="menu-link" data-nav="armory">ARMORY <span id="menu-armory-count">36 fireworks</span></button>
+            <button class="menu-link" data-nav="suit">SUIT LAB</button>
+            <button class="menu-link" data-nav="achievements">ACHIEVEMENTS</button>
+            <button class="menu-link" data-nav="archive">ARCHIVE</button>
+          </div>
+          <div class="menu-stats" aria-label="Career record">
+            <div class="mstat"><span class="mstat-k">BEST SCORE</span><b id="stat-best-score">0</b></div>
+            <div class="mstat"><span class="mstat-k">HIGHEST WAVE</span><b id="stat-best-wave">0</b></div>
+            <div class="mstat"><span class="mstat-k">HOLO-PACK</span><b id="stat-pack">0 / 50</b></div>
+            <div class="mstat"><span class="mstat-k">HONOURS</span><b id="stat-achievements">0 / 10</b></div>
+          </div>
+        </div>
+        <aside class="hero-card" aria-label="Active marine">
+          <div class="hero-card-head">
+            <span class="live-dot"></span><span>ACTIVE OPERATIVE</span><span class="hero-suit-name" id="menu-suit-name">FLARE CORAL</span>
+          </div>
+          <div class="hero-canvas-wrap"><canvas id="hero-canvas" aria-label="Preview of your royal marine"></canvas></div>
+          <div class="hero-card-foot">
+            <div class="hero-chip"><span class="mono-cyan">HOLO-PACK MK VII</span><small>Carry up to 50 items</small></div>
+            <div class="hero-loadout" id="menu-loadout" aria-label="Active loadout"></div>
+          </div>
+        </aside>
+      </div>
+      <div class="menu-footer">
+        <span><b>WASD</b> move</span><span><b>MOUSE</b> aim &amp; fire</span><span><b>SPACE</b> dash</span><span><b>B</b> Holo-Pack</span>
+        <span class="menu-footer-note">No downloads · instant play · desktop &amp; touch</span>
+      </div>
+    </section>
+
+    <!-- ARMORY -->
+    <section id="screen-armory" class="screen screen-page" aria-label="Armory">
+      <div class="page">
+        <div class="page-head">
+          <div>
+            <div class="kicker">ROYAL QUARTERMASTER · REQUISITIONS</div>
+            <h2 class="page-title">THE <span>ARMORY</span></h2>
+            <p class="page-sub" id="armory-sub">Choose up to six fireworks. Earn achievements and unseal the Archive to fill your rack.</p>
+          </div>
+          <div class="page-badge"><span class="page-badge-k">UNLOCKED</span><b id="armory-unlocked">8 / 36</b><small>fireworks</small></div>
+        </div>
+        <div class="loadout-bar">
+          <div class="loadout-label"><span class="kicker">ACTIVE LOADOUT</span><small>Keys 1–6 in the field · click a slot to unequip</small></div>
+          <div id="armory-loadout" class="loadout-slots"></div>
+        </div>
+        <div class="armory-toolbar">
+          <div id="armory-filters" class="filter-row" role="tablist" aria-label="Filter fireworks">
+            <button class="filter-btn active" data-filter="all">ALL</button>
+            <button class="filter-btn" data-filter="unlocked">UNLOCKED</button>
+            <button class="filter-btn" data-filter="locked">LOCKED</button>
+            <button class="filter-btn" data-filter="aerial">AERIAL</button>
+            <button class="filter-btn" data-filter="ground">GROUND &amp; CLOSE</button>
+            <button class="filter-btn" data-filter="legendary">LEGENDARY</button>
+          </div>
+          <span class="toolbar-count" id="armory-count">36 items</span>
+        </div>
+        <div class="armory-layout">
+          <div id="armory-detail" class="detail-card"></div>
+          <div id="armory-grid" class="armory-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUIT LAB -->
+    <section id="screen-suit" class="screen screen-page" aria-label="Suit Lab">
+      <div class="page">
+        <div class="page-head">
+          <div>
+            <div class="kicker">PERSONAL ISSUE · GALA DRESS UNIFORM</div>
+            <h2 class="page-title">SUIT <span>LAB</span></h2>
+            <p class="page-sub">Bright, bold and unmistakably yours. Your colours appear on the parade ground in real time.</p>
+          </div>
+          <div class="page-badge"><span class="page-badge-k">CURRENT SUIT</span><b id="suit-current-name">Flare Coral</b><small id="suit-current-style">Royal Bicorne</small></div>
+        </div>
+        <div class="suit-layout">
+          <div class="suit-stage">
+            <canvas id="suit-canvas" aria-label="Live suit preview"></canvas>
+            <div class="suit-stage-tag"><span class="live-dot"></span>LIVE PREVIEW</div>
+            <div class="suit-quote" id="suit-quote">“Dazzle them before you detonate them.”</div>
+          </div>
+          <div class="suit-controls">
+            <div class="control-group">
+              <div class="control-head"><span class="kicker">ARMOR COLOUR</span><span class="control-value" id="suit-primary-name">Flare Coral</span></div>
+              <div id="swatch-primary" class="swatches"></div>
+            </div>
+            <div class="control-group">
+              <div class="control-head"><span class="kicker">TRIM &amp; EPaulettes</span><span class="control-value" id="suit-secondary-name">Crown Gold</span></div>
+              <div id="swatch-secondary" class="swatches"></div>
+            </div>
+            <div class="control-group">
+              <div class="control-head"><span class="kicker">VISOR GLOW</span><span class="control-value" id="suit-visor-name">Ion Cyan</span></div>
+              <div id="swatch-visor" class="swatches"></div>
+            </div>
+            <div class="control-group">
+              <div class="control-head"><span class="kicker">HEADGEAR</span><span class="control-value" id="suit-style-name">Royal Bicorne</span></div>
+              <div id="suit-styles" class="style-grid"></div>
+            </div>
+            <div class="control-group">
+              <div class="control-head"><span class="kicker">QUICK PRESETS</span><span class="control-value">Tap to wear</span></div>
+              <div id="suit-presets" class="preset-row"></div>
+            </div>
+            <div class="suit-actions">
+              <button class="btn btn-outline" id="suit-random">RANDOMIZE</button>
+              <button class="btn btn-ghost" id="suit-reset">RESET SUIT</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACHIEVEMENTS -->
+    <section id="screen-achievements" class="screen screen-page" aria-label="Achievements">
+      <div class="page">
+        <div class="page-head">
+          <div>
+            <div class="kicker">HONOURS &amp; COMMENDATIONS</div>
+            <h2 class="page-title">ROYAL <span>HONOURS</span></h2>
+            <p class="page-sub">Every honour unlocks new fireworks for the Armory. Locked cards show exactly what it takes.</p>
+          </div>
+          <div class="page-badge"><span class="page-badge-k">COMPLETED</span><b id="ach-count">0 / 10</b><small id="ach-locked-fw">22 fireworks behind honours</small></div>
+        </div>
+        <div id="achievement-grid" class="ach-grid"></div>
+      </div>
+    </section>
+
+    <!-- ARCHIVE -->
+    <section id="screen-archive" class="screen screen-page" aria-label="The Hescruluf Archive">
+      <div class="page">
+        <div class="page-head">
+          <div>
+            <div class="kicker">THE VAULT OF LEGENDS · CLEARANCE REQUIRED</div>
+            <h2 class="page-title">THE HESCRULUF <span>ARCHIVE</span></h2>
+            <p class="page-sub">Six legendary fireworks, sealed behind a royal clearance code and displayed here for the worthy.</p>
+          </div>
+          <div class="page-badge archive-badge"><span class="page-badge-k">VAULT STATUS</span><b id="archive-status">SEALED</b><small id="archive-status-sub">Redeem a code to enter</small></div>
+        </div>
+
+        <div id="archive-sealed" class="archive-sealed">
+          <div class="vault-door">
+            <div class="vault-ring ring-1"></div>
+            <div class="vault-ring ring-2"></div>
+            <div class="vault-lock">
+              <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="28" width="36" height="28" rx="7" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M22 28v-7a10 10 0 0 1 20 0v7" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="32" cy="41" r="4" fill="currentColor"/><path d="M32 43v7" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>
+            </div>
+            <span class="vault-word">SEALED</span>
+          </div>
+          <div class="archive-sealed-copy">
+            <div class="kicker">ROYAL CLEARANCE REQUIRED</div>
+            <h3>The vault remembers its founder.</h3>
+            <p>Behind this door wait six legendary fireworks — from <em>Hescruluf's Crown</em> to <em>The Last Firework</em>. Find the clearance code and enter it at the Royal Terminal to unseal the Archive and claim every legend inside.</p>
+            <button class="btn btn-primary" id="archive-redeem-btn">REDEEM CODE</button>
+          </div>
+        </div>
+
+        <div id="archive-open" class="archive-open" hidden>
+          <div class="archive-showcase">
+            <div class="archive-stage">
+              <canvas id="archive-preview-canvas" aria-label="Legendary firework preview"></canvas>
+              <div class="archive-stage-label"><span class="live-dot"></span>ARCHIVE DISPLAY · <span id="archive-stage-name">HESCRULUF'S CROWN</span></div>
+              <div class="archive-element" id="archive-element">SOVEREIGN FIRE</div>
+            </div>
+            <div class="archive-info" id="archive-info"></div>
+          </div>
+          <div class="archive-shelf-wrap">
+            <div class="shelf-head"><span class="kicker">LEGENDARY COLLECTION</span><span class="shelf-note">Select a relic to place it in the display</span></div>
+            <div id="archive-shelf" class="archive-shelf"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================== IN-GAME HUD ============================== -->
+  <div id="game-ui" hidden>
+    <div id="hud-top">
+      <div class="hud-left">
+        <div class="hud-card">
+          <div class="hud-wave"><span class="hud-kicker">WAVE</span><strong id="hud-wave">1</strong><span class="hud-total">/ 10</span></div>
+          <div class="hud-score-line"><span class="hud-kicker">SCORE</span><strong id="hud-score">0</strong></div>
+          <div class="hud-combo" id="hud-combo">×1.0</div>
+        </div>
+        <div class="hud-vitals">
+          <div class="vital-row"><span class="hud-kicker">SUIT INTEGRITY</span><span id="hud-hp-text">100</span></div>
+          <div class="vital-bar"><i id="hud-hp-fill"></i></div>
+        </div>
+      </div>
+      <div class="hud-center">
+        <div class="hud-objective" id="hud-objective">PREPARE TO DEPLOY</div>
+        <div class="hud-boss" id="hud-boss" hidden>
+          <div class="boss-name"><span>SIEGE COLOSSUS</span><em id="hud-boss-val">100%</em></div>
+          <div class="boss-bar"><i id="hud-boss-fill"></i></div>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button class="pack-chip" id="hud-pack" title="Open Holo-Pack (B)" aria-label="Open Holo-Pack">
+          <span class="pack-icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M9 11V8.5A4.5 4.5 0 0 1 13.5 4h5A4.5 4.5 0 0 1 23 8.5V11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="10" width="22" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M11 18h10M11 22h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span class="pack-text"><b>HOLO-PACK</b><em id="hud-pack-count">0 / 50</em></span>
+        </button>
+        <button class="hud-btn" id="hud-pause" aria-label="Pause game" title="Pause (Esc)">II</button>
+      </div>
+    </div>
+
+    <div id="wave-banner" class="wave-banner" hidden>
+      <div class="wave-banner-kicker" id="wave-banner-kicker">ROYAL GALA TOUR</div>
+      <div class="wave-banner-title" id="wave-banner-title">WAVE 1</div>
+      <div class="wave-banner-sub" id="wave-banner-sub">Light them up.</div>
+    </div>
+
+    <div id="hud-loadout" class="hud-loadout" aria-label="Equipped fireworks"></div>
+
+    <div id="hud-abilities" class="hud-abilities">
+      <div class="ability" id="dash-chip">
+        <span class="ability-key">SPACE</span>
+        <span class="ability-name">DASH</span>
+        <div class="ability-bar"><i id="dash-fill"></i></div>
+      </div>
+    </div>
+
+    <div id="hud-hint" class="hud-hint">
+      <span><b>WASD</b> MOVE</span><span><b>MOUSE</b> AIM</span><span><b>CLICK</b> FIRE</span><span><b>SPACE</b> DASH</span><span><b>R</b> RELOAD</span><span><b>Q / E</b> SWAP</span><span><b>B</b> HOLO-PACK</span>
+    </div>
+    <div id="hud-maxpack" class="hud-maxpack" hidden>HOLO-PACK FULL</div>
+
+    <div id="touch-ui" class="touch-ui" aria-hidden="true">
+      <div class="touch-stick" id="stick-move"><div class="stick-base"><div class="stick-knob"></div></div><span>MOVE</span></div>
+      <div class="touch-stick" id="stick-aim"><div class="stick-base"><div class="stick-knob"></div></div><span>AIM + FIRE</span></div>
+      <div class="touch-actions">
+        <button id="touch-dash" class="touch-btn touch-btn-dash">DASH</button>
+        <button id="touch-swap" class="touch-btn">SWAP</button>
+        <button id="touch-reload" class="touch-btn">RELOAD</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== FEEDBACK LAYERS ============================== -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <div id="achievement-banner" class="achievement-banner" hidden role="status">
+    <div class="ach-banner-icon" id="ach-banner-icon">✦</div>
+    <div class="ach-banner-copy"><span class="ach-banner-kicker">HONOUR UNLOCKED</span><b id="ach-banner-name">Sky High</b><small id="ach-banner-reward">Unlocks Cloudsplitter</small></div>
+    <button class="ach-banner-x" id="ach-banner-close" aria-label="Dismiss">×</button>
+  </div>
+
+  <!-- ============================== CODE MODAL ============================== -->
+  <div class="modal" id="modal-code" hidden role="dialog" aria-modal="true" aria-labelledby="code-title">
+    <div class="modal-card code-card">
+      <button class="modal-x" data-close="modal-code" aria-label="Close">×</button>
+      <div id="code-main">
+        <div class="kicker">ROYAL CLEARANCE TERMINAL</div>
+        <h2 class="modal-title" id="code-title">REDEEM <span>CODE</span></h2>
+        <p class="modal-copy">Sealed requisitions and legendary relics are released only to valid clearance codes. Type yours below.</p>
+        <form id="code-form" novalidate autocomplete="off">
+          <div class="code-field">
+            <input id="code-input" type="text" name="code" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="ENTER CLEARANCE CODE" aria-label="Clearance code">
+            <button type="submit" class="btn btn-primary" id="code-submit">REDEEM CODE</button>
+          </div>
+        </form>
+        <div id="code-feedback" class="code-feedback" role="status"></div>
+        <div class="code-hint"><span class="code-hint-mark">?</span> The vault remembers its founder. Codes are not case-sensitive.</div>
+      </div>
+      <div id="code-success" class="code-success" hidden>
+        <div class="code-success-burst" aria-hidden="true">✦</div>
+        <div class="kicker">CLEARANCE ACCEPTED</div>
+        <h2 class="modal-title">ARCHIVE <span>UNSEALED</span></h2>
+        <p class="modal-copy">Welcome, Vault Keeper. Six legendary fireworks are now on display in <strong>The Hescruluf Archive</strong>, and all six have been added to your Armory. The <em>Vault Keeper</em> honour also unlocks <strong>Jubilee Crown</strong> and <strong>Sovereign Salute</strong>.</p>
+        <div class="code-rewards" id="code-rewards"></div>
+        <div class="code-success-actions">
+          <button class="btn btn-primary" id="code-enter-archive">ENTER THE ARCHIVE</button>
+          <button class="btn btn-ghost" data-close="modal-code">STAY HERE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== HOLO-PACK MODAL ============================== -->
+  <div class="modal" id="modal-pack" hidden role="dialog" aria-modal="true" aria-labelledby="pack-title">
+    <div class="modal-card pack-card">
+      <div class="pack-head">
+        <div>
+          <div class="kicker">HOLOGRAPHIC CARGO RIG · CARRYABLE</div>
+          <h2 class="modal-title" id="pack-title">HOLO-PACK <span>MK VII</span></h2>
+        </div>
+        <div class="pack-cap"><b id="pack-count">0</b><span>/ 50 ITEMS</span></div>
+        <button class="modal-x" data-close="modal-pack" aria-label="Close">×</button>
+      </div>
+      <div class="pack-progress"><i id="pack-fill"></i><div class="pack-progress-ticks" aria-hidden="true"></div></div>
+      <div class="pack-body">
+        <div id="pack-grid" class="pack-grid" aria-label="Holo-Pack inventory"></div>
+        <aside class="pack-detail" id="pack-detail"></aside>
+      </div>
+      <div class="pack-foot">
+        <span class="mono-cyan" id="pack-foot-note">50 projected slots · every recovered item takes one slot</span>
+        <button class="btn btn-outline btn-sm" data-close="modal-pack">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== PAUSE MODAL ============================== -->
+  <div class="modal" id="modal-pause" hidden role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="modal-card pause-card">
+      <div class="kicker">OPERATION PAUSED</div>
+      <h2 class="modal-title" id="pause-title">STAND <span>AT EASE</span></h2>
+      <p class="modal-copy">The Gala can wait. Your Holo-Pack and current run are safe.</p>
+      <div class="pause-actions">
+        <button class="btn btn-primary" id="pause-resume">RESUME DEPLOYMENT</button>
+        <button class="btn btn-outline" id="pause-pack">OPEN HOLO-PACK <small id="pause-pack-count">0 / 50</small></button>
+        <button class="btn btn-outline" id="pause-restart">RESTART RUN</button>
+        <button class="btn btn-ghost" id="pause-quit">ABANDON TO BASE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== END MODAL ============================== -->
+  <div class="modal" id="modal-end" hidden role="dialog" aria-modal="true" aria-labelledby="end-title">
+    <div class="modal-card end-card" id="end-card"></div>
+  </div>
+
+  <script src="js/data-suit.js" defer></script>
+  <script src="js/data-fireworks.js" defer></script>
+  <script src="js/data-legendary.js" defer></script>
+  <script src="js/data-items.js" defer></script>
+  <script src="js/data-achievements.js" defer></script>
+  <script src="js/audio.js" defer></script>
+  <script src="js/scenes.js" defer></script>
+  <script src="js/arena.js" defer></script>
+  <script src="js/hero.js" defer></script>
+  <script src="js/archive-show.js" defer></script>
+  <script src="js/game.js" defer></script>
+  <script src="js/game-combat.js" defer></script>
+  <script src="js/game-enemies.js" defer></script>
+  <script src="js/game-render.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
