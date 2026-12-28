@@ -1,0 +1,111 @@
+/* IRONCLAD v3: 3D arena, joystick + twin hardpoint controls, model thumbnails */
+html{background:#10131c}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+.stage{height:430px;background:#0c121b}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#app.arena-mode .stage{height:500px}
+#app.arena-mode .stage-top,#app.arena-mode .stage-bottom{display:none}
+#app.arena-mode .stage{cursor:crosshair}
+.module-icon{overflow:hidden;padding:0;background:#131a25}
+.module-icon img{width:100%;height:100%;object-fit:cover;display:block}
+.module.selected .module-icon{box-shadow:0 0 0 1px var(--cyan),0 0 16px #5be6df44}
+
+/* keep tablet layouts from overflowing when cards sit in a two-column grid */
+.rightpanel,.rightpanel .card,.bottom-row,.bottom-row .card,.weapon-grid,.weapon-pill{min-width:0}
+@media(max-width:900px) and (min-width:701px){
+  .topbar{padding:0 16px;gap:14px}
+  .nav button{padding:0 10px;font-size:11px}
+  .topright{gap:10px}
+}
+@media(max-width:1050px){
+  .rightpanel .card{padding:11px}
+  #equipped .weapon-pill .wn{max-width:92px}
+}
+
+/* model thumbnails inside weapon pills */
+.weapon-grid{flex-wrap:wrap;min-width:0}
+.weapon-pill{display:inline-flex;align-items:center;gap:7px;text-align:left;line-height:1.1;min-width:0;max-width:100%;transition:border-color .15s,background .15s,transform .1s}
+.weapon-pill .wl{min-width:0;flex:1 1 auto}
+.weapon-pill .wm{flex-wrap:wrap;row-gap:2px}
+.weapon-pill:active{transform:translateY(1px)}
+.weapon-pill .weapon-thumb{width:46px;height:28px;object-fit:cover;border-radius:4px;border:1px solid #ffffff18;background:#0e141e;flex:none;display:block}
+.weapon-pill .wl{display:flex;flex-direction:column;gap:3px;min-width:0}
+.weapon-pill .wn{max-width:136px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750}
+.weapon-pill .wm{font-size:7px;color:var(--muted);letter-spacing:.07em;display:flex;gap:6px;text-transform:uppercase}
+.weapon-pill .wm b{color:#e7eef8;font-weight:800}
+.weapon-pill.secret{border-color:#a78bfa66}
+.weapon-pill.superb{background:linear-gradient(135deg,#342d47,#262437);border-color:#f6d57577;box-shadow:inset 0 0 16px #f6d5750d}
+.weapon-pill.active{border-color:#4bc7c3;background:#1f3038;color:var(--cyan)}
+.weapon-pill.active.superb{background:linear-gradient(135deg,#40384f,#26343c);border-color:var(--yellow);color:#fff1bf}
+.weapon-pill.locked .weapon-thumb{filter:grayscale(.8) brightness(.62)}
+#equipped .weapon-pill{padding:5px 7px;font-size:8px}
+#equipped .weapon-thumb{width:42px;height:25px}
+#equipped .weapon-pill .wn{max-width:105px}
+.armory-scroll{max-height:224px;overflow:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:#3a4658 transparent}
+.redeem-hint{display:block;color:var(--muted);font-size:8px;line-height:1.4;margin-top:7px}
+.stage-label{backdrop-filter:blur(8px)}
+
+/* arena HUD laid over the 3D render */
+.arena-hud{position:absolute;inset:0;display:none;pointer-events:none;user-select:none;-webkit-user-select:none}
+#app.arena-mode .arena-hud{display:block}
+.joystick{position:absolute;left:22px;bottom:22px;width:122px;height:122px;border-radius:50%;pointer-events:auto;touch-action:none;
+  background:radial-gradient(circle at 50% 42%,#2d3d4dcc 0,#18222fe6 58%,#0c131be8 100%);border:1px solid #b8ecff2e;
+  box-shadow:inset 0 0 0 7px #ffffff07,inset 0 0 26px #00000088,0 12px 30px #0008;display:grid;place-items:center}
+.joystick:before{content:'';position:absolute;inset:17px;border-radius:50%;border:1px dashed #8ceaff42}
+.joystick:after{content:'MOVE';position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:7px;font-weight:900;letter-spacing:.18em;color:#8fb7c9;opacity:.8}
+.joystick .joy-cross{position:absolute;inset:0;border-radius:50%;background:
+  linear-gradient(#9adfff22,#9adfff22) center/1px 62% no-repeat,
+  linear-gradient(90deg,#9adfff22,#9adfff22) center/62% 1px no-repeat;pointer-events:none}
+.joystick-knob{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#e3fffb,#5fe3dc 46%,#1d7d86 100%);
+  box-shadow:0 6px 16px #000b,inset 0 1px 2px #fff9,0 0 0 5px #5be6df22;display:grid;place-items:center;
+  color:#062b2f;font-size:7px;font-weight:900;letter-spacing:.1em;will-change:transform;transition:box-shadow .15s}
+.joystick.active .joystick-knob{box-shadow:0 6px 16px #000b,inset 0 1px 2px #fff9,0 0 0 7px #5be6df3d,0 0 26px #5be6df55}
+.weapon-controls{position:absolute;right:22px;bottom:22px;display:flex;gap:13px;align-items:flex-end;pointer-events:none}
+.fire-btn{position:relative;width:94px;height:94px;border-radius:50%;pointer-events:auto;touch-action:none;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px;
+  border:1px solid #ffffff33;background:radial-gradient(circle at 50% 36%,#283646e8,#111923f2 68%,#090e15f5);
+  box-shadow:0 10px 26px #0008,inset 0 0 0 5px #ffffff06;transition:transform .08s,box-shadow .12s,border-color .12s;user-select:none}
+.fire-btn.left{color:#8ff4ef;border-color:#5be6df59}
+.fire-btn.right{color:#ffb48a;border-color:#ff956359}
+.fire-btn .fire-slot{font-size:23px;font-weight:900;line-height:1;letter-spacing:.02em;text-shadow:0 0 14px currentColor}
+.fire-btn .fire-weapon{font-size:7.5px;font-weight:900;letter-spacing:.06em;max-width:78px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e9f2fb;text-align:center}
+.fire-btn .fire-sub{font-size:6px;letter-spacing:.13em;color:#90a2b7;font-weight:800}
+.fire-btn .cool{position:absolute;left:12%;right:12%;bottom:8px;height:3px;border-radius:3px;background:currentColor;width:var(--cool,100%);opacity:.85;transition:width .05s linear}
+.fire-btn.pressed,.fire-btn:active{transform:scale(.94);box-shadow:0 0 0 4px #ffffff12,0 0 28px currentColor,inset 0 0 24px #ffffff14;border-color:currentColor}
+.fire-btn:disabled{opacity:.32;cursor:not-allowed;filter:grayscale(.6)}
+.fire-btn:disabled .fire-slot{font-size:14px}
+
+@media(max-width:700px){
+  .brand span{display:none}
+  .topbar{gap:6px}
+  .nav{gap:2px}
+  .nav button[data-tab="hangar"]{display:block}
+  .nav button{padding:0 7px;font-size:8px;letter-spacing:.06em}
+  .topright{gap:6px}
+  .pilot{display:none}
+  .card-title{flex-wrap:wrap;gap:4px 10px}
+  .card-title span:last-child{flex-basis:100%;line-height:1.35}
+  .stage{height:min(58vh,390px);min-height:290px}
+  #app.arena-mode .stage{height:min(65vh,455px);min-height:330px}
+  .joystick{left:12px;bottom:12px;width:104px;height:104px}
+  .joystick-knob{width:44px;height:44px;font-size:6px}
+  .joystick:after{bottom:5px;font-size:6px}
+  .weapon-controls{right:12px;bottom:12px;gap:8px}
+  .fire-btn{width:72px;height:72px;padding:4px 3px;gap:1px;box-shadow:0 6px 18px #0008,inset 0 0 0 4px #ffffff06}
+  .fire-btn .fire-slot{font-size:18px}
+  .fire-btn .fire-weapon{font-size:6px;max-width:60px;letter-spacing:.03em}
+  .fire-btn .fire-sub{display:none}
+  .fire-btn .cool{bottom:6px;height:2px}
+  .weapon-pill .weapon-thumb{width:42px;height:26px}
+  .weapon-pill .wn{max-width:112px}
+  .armory-scroll{max-height:188px}
+  .module-icon img{object-fit:cover}
+  .rightpanel .preview-wrap{height:138px}
+  #stage,#preview{touch-action:none}
+}
+@media(max-width:380px){
+  .fire-btn{width:66px;height:66px}
+  .joystick{width:96px;height:96px}
+  .joystick-knob{width:40px;height:40px}
+  .fire-btn .fire-weapon{max-width:53px}
+}
