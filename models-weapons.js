@@ -240,6 +240,254 @@ const WEAPON_BUILDERS = {
     }
     for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + 0.4; sph(m, Math.cos(a) * 0.95, Math.sin(a) * 0.22 + 0.1, 0.05 + Math.sin(a) * 0.86, 0.085, 'glow'); }
     tor(m, 0, 0, 1.0, 0.36, 0.045, 'accent', { rx: PI / 2, seg: 16, tube: 5 });
+  },
+  spark(m) {
+    // compact tri-barrel repeater with exposed capacitor coils
+    box(m, 0, 0, 0.02, 0.4, 0.32, 0.64, 'dark'); box(m, 0, -0.3, -0.14, 0.2, 0.36, 0.26, 'black');
+    box(m, 0, 0.2, 0.08, 0.34, 0.12, 0.5, 'paintHi');
+    for (const s of [-1, 1]) for (const y of [-0.08, 0.08]) {
+      cyl(m, s * 0.1, y, 0.88, 0.055, 1.38, 'metal', { seg: 8 });
+      cyl(m, s * 0.1, y, 1.58, 0.07, 0.08, 'accentLo', { seg: 8 });
+      for (let i = 0; i < 3; i++) tor(m, s * 0.1, y, 0.42 + i * 0.34, 0.09, 0.025, i === 1 ? 'glow' : 'accent', { rx: PI / 2, seg: 10, tube: 4 });
+    }
+    box(m, 0, 0.12, 0.34, 0.08, 0.2, 0.44, 'glow'); sph(m, 0, 0.33, 0.1, 0.09, 'warm');
+    box(m, 0.26, 0.02, -0.04, 0.1, 0.24, 0.34, 'paint'); sph(m, -0.26, 0.04, 0.2, 0.08, 'glow');
+  },
+  ember(m) {
+    // twin-nozzle flame projector with spark canisters
+    box(m, 0, 0, 0.04, 0.56, 0.4, 0.78, 'dark'); box(m, 0, -0.33, -0.18, 0.22, 0.38, 0.28, 'black');
+    for (const s of [-1, 1]) {
+      cyl(m, s * 0.2, 0.05, 0.82, 0.16, 0.96, 'metal', { seg: 10, taper: 1.55 });
+      tor(m, s * 0.2, 0.05, 0.5, 0.19, 0.04, 'accent', { rx: PI / 2, seg: 12, tube: 4 });
+      cyl(m, s * 0.42, 0.02, 0.02, 0.13, 0.58, 'paintLo', { seg: 9 }); sph(m, s * 0.42, 0.02, -0.28, 0.14, 'accentLo');
+      sph(m, s * 0.2, 0.05, 1.32, 0.17, 'warm', { sz: 1.25 });
+      box(m, s * 0.2, 0.24, 0.56, 0.08, 0.12, 0.62, 'paintHi');
+    }
+    cyl(m, 0, 0.16, 0.06, 0.14, 0.6, 'glow', { rx: PI / 2, seg: 8 });
+    for (let i = 0; i < 3; i++) box(m, 0, 0.25, -0.18 + i * 0.14, 0.3, 0.06, 0.08, 'glowLo');
+  },
+  coil(m) {
+    // long electromagnetic carbine with stacked accelerator rings and battery stock
+    box(m, 0, 0, 0.06, 0.44, 0.4, 0.72, 'dark'); box(m, 0, -0.34, -0.2, 0.22, 0.4, 0.3, 'black');
+    box(m, 0, 0.02, -0.52, 0.34, 0.32, 0.5, 'paint');
+    cyl(m, 0, 0.04, 1.02, 0.12, 2.1, 'metal', { seg: 10 });
+    for (let i = 0; i < 6; i++) tor(m, 0, 0.04, 0.26 + i * 0.29, 0.2 - (i % 2) * 0.025, 0.042, i % 2 ? 'glow' : 'accent', { rx: PI / 2, seg: 12, tube: 4 });
+    for (const s of [-1, 1]) {
+      box(m, s * 0.24, 0.04, 0.42, 0.08, 0.26, 0.94, 'paintHi');
+      box(m, s * 0.29, 0.04, 0.46, 0.035, 0.1, 0.68, 'glow');
+      sph(m, s * 0.2, 0.22, 0.1, 0.11, 'accentLo');
+    }
+    box(m, 0, 0.01, 2.1, 0.26, 0.22, 0.16, 'dark'); box(m, 0, 0.01, 2.2, 0.12, 0.1, 0.05, 'glow');
+  },
+  frost(m) {
+    // crystalline ice lance with swept frost fins and a frozen core
+    box(m, 0, 0, -0.04, 0.42, 0.34, 0.76, 'dark'); box(m, 0, -0.31, -0.2, 0.2, 0.36, 0.26, 'black');
+    sph(m, 0, 0.02, -0.22, 0.2, 'glow', { sz: 0.9 });
+    cyl(m, 0, 0.02, 0.94, 0.17, 1.42, 'metal', { seg: 10, taper: 0.62 });
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * PI * 2 + PI / 4, len = 0.72 - (i % 2) * 0.16;
+      blade(m, Math.cos(a) * 0.2, 0.02 + Math.sin(a) * 0.2, 1.28, len, 0.14, 0.1, i % 2 ? 'glowHi' : 'glow', { rx: PI / 2, rz: a });
+      blade(m, Math.cos(a) * 0.18, 0.02 + Math.sin(a) * 0.18, 0.48, 0.48, 0.12, 0.08, 'paintHi', { rx: PI / 2, rz: a });
+    }
+    sph(m, 0, 0.02, 1.72, 0.16, 'glowHi', { sz: 1.5 });
+    tor(m, 0, 0.02, 0.62, 0.3, 0.035, 'accent', { rx: PI / 2, seg: 14, tube: 4 });
+    for (const s of [-1, 1]) box(m, s * 0.28, 0.02, 0.18, 0.12, 0.28, 0.42, 'paint', 0, 0, s * 0.12);
+  },
+  talon(m) {
+    // twin shoulder pods, each with a pair of talon-like launch rails
+    box(m, 0, 0, 0.06, 1.16, 0.34, 0.82, 'dark'); box(m, 0, -0.28, -0.16, 0.26, 0.34, 0.3, 'black');
+    for (const s of [-1, 1]) {
+      box(m, s * 0.42, 0.08, 0.06, 0.44, 0.36, 0.7, 'paint');
+      for (const k of [-1, 1]) {
+        cyl(m, s * 0.42 + k * 0.13, 0.2, 0.74, 0.085, 0.94, 'metal', { seg: 9 });
+        blade(m, s * 0.42 + k * 0.13, 0.22, 1.36, 0.72, 0.14, 0.08, 'accent', { rx: -0.12 });
+        sph(m, s * 0.42 + k * 0.13, 0.24, 1.2, 0.075, 'glow');
+      }
+      box(m, s * 0.64, 0.24, -0.02, 0.12, 0.34, 0.78, 'accentLo');
+      tor(m, s * 0.42, 0.08, 0.4, 0.26, 0.035, 'accent', { rx: PI / 2, seg: 12, tube: 4 });
+    }
+    box(m, 0, 0.28, 0.05, 0.42, 0.14, 0.64, 'paintHi');
+    sph(m, 0, 0.34, 0.42, 0.09, 'glow'); box(m, 0, 0.1, -0.52, 0.38, 0.28, 0.26, 'accentLo');
+  },
+  storm(m) {
+    // twin-pronged storm cleaver with lightning vanes and insulated grip
+    box(m, 0, 0, -0.42, 0.22, 0.24, 0.9, 'dark'); box(m, 0, -0.27, -0.42, 0.16, 0.34, 0.22, 'black');
+    box(m, 0, 0.06, 0.34, 1.2, 0.18, 0.22, 'accent'); sph(m, 0, 0.08, 0.42, 0.15, 'glow');
+    for (const s of [-1, 1]) {
+      blade(m, s * 0.34, 0.08, 1.46, 2.15, 0.3, 0.12, 'glow', { ry: s * 0.24 });
+      blade(m, s * 0.34, 0.08, 1.18, 1.22, 0.14, 0.16, 'glowHi', { ry: s * 0.24 });
+      box(m, s * 0.38, 0.28, 0.62, 0.09, 0.32, 0.86, 'paintHi', 0, 0, s * 0.1);
+      sph(m, s * 0.62, 0.22, 1.02, 0.1, 'accent');
+      blade(m, s * 0.76, 0.06, 0.88, 0.54, 0.08, 0.08, 'warm', { rz: s * 0.9 });
+    }
+    tor(m, 0, 0.06, 0.16, 0.34, 0.04, 'accentLo', { rx: PI / 2, seg: 14, tube: 4 });
+    cyl(m, 0, 0.06, 2.24, 0.07, 0.72, 'metalHi', { seg: 8 });
+  },
+  magma(m) {
+    // shoulder-mounted volcanic mortar drum with glowing fissures
+    carcass: {
+      box(m, 0, 0, 0.06, 0.9, 0.72, 1.02, 'dark'); box(m, 0, -0.38, -0.12, 0.24, 0.32, 0.3, 'black');
+      cyl(m, 0, 0.08, 0.66, 0.36, 0.78, 'paintLo', { seg: 12 });
+      tor(m, 0, 0.08, 0.42, 0.4, 0.06, 'accent', { rx: PI / 2, seg: 16, tube: 5 });
+      tor(m, 0, 0.08, 0.88, 0.4, 0.07, 'glowLo', { rx: PI / 2, seg: 16, tube: 5 });
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        cyl(m, sx * 0.24, 0.08 + sy * 0.2, 0.96, 0.12, 0.78, 'metal', { seg: 9 });
+        sph(m, sx * 0.24, 0.08 + sy * 0.2, 1.35, 0.115, 'glow', { sz: 1.2 });
+      }
+      for (let i = 0; i < 4; i++) box(m, -0.3 + i * 0.2, 0.34, 0.2, 0.06, 0.12, 0.58, i % 2 ? 'glow' : 'accent');
+      for (const s of [-1, 1]) {
+        box(m, s * 0.48, 0.08, 0.0, 0.12, 0.48, 0.66, 'paint');
+        sph(m, s * 0.5, 0.22, -0.18, 0.14, 'warm');
+      }
+      box(m, 0, 0.42, 0.1, 0.5, 0.12, 0.56, 'paintHi');
+    }
+  },
+  prism(m) {
+    // crystal refraction array: angled prism wedges around a bright core
+    box(m, 0, -0.08, 0.0, 0.8, 0.28, 0.8, 'dark'); box(m, 0, -0.36, -0.16, 0.22, 0.32, 0.28, 'black');
+    sph(m, 0, 0.22, 0.32, 0.32, 'glow', { slices: 8, rings: 5 });
+    for (let i = 0; i < 5; i++) {
+      const a = -0.9 + i * 0.45;
+      blade(m, Math.sin(a) * 0.44, 0.22, 0.7 + Math.cos(a) * 0.2, 1.42, 0.2, 0.12, i % 2 ? 'glowHi' : 'glow', { rx: 0.2, rz: -a * 0.9 });
+      box(m, Math.sin(a) * 0.5, 0.22, 0.18, 0.1, 0.46, 0.44, 'paintHi', 0, 0, -a * 0.5);
+    }
+    for (const s of [-1, 1]) {
+      box(m, s * 0.48, 0.04, 0.12, 0.26, 0.34, 0.74, 'paint');
+      tor(m, s * 0.42, 0.3, 0.34, 0.2, 0.04, 'accent', { rx: PI / 2, seg: 12, tube: 4 });
+      sph(m, s * 0.42, 0.46, 0.34, 0.09, 'glowHi');
+    }
+    tor(m, 0, 0.22, 0.18, 0.42, 0.045, 'accentLo', { rx: PI / 2, seg: 18, tube: 4 });
+  },
+  venom(m) {
+    // paired fang cannons with toxic canisters and green bio-luminescent vents
+    box(m, 0, 0, 0.04, 0.72, 0.46, 0.86, 'dark'); box(m, 0, -0.35, -0.18, 0.22, 0.34, 0.28, 'black');
+    for (const s of [-1, 1]) {
+      cyl(m, s * 0.26, 0.02, 0.86, 0.14, 1.26, 'metal', { seg: 9, taper: 0.68 });
+      blade(m, s * 0.26, -0.02, 1.62, 0.92, 0.22, 0.14, 'glow', { rx: 0.18, ry: s * 0.3 });
+      sph(m, s * 0.26, -0.02, 1.38, 0.13, 'glowHi');
+      cyl(m, s * 0.46, 0.06, 0.14, 0.14, 0.64, 'paintLo', { seg: 9 });
+      sph(m, s * 0.46, 0.06, -0.22, 0.155, 'glowLo');
+      tor(m, s * 0.46, 0.06, 0.34, 0.155, 0.035, 'accent', { rx: PI / 2, seg: 12, tube: 4 });
+      box(m, s * 0.32, 0.26, 0.28, 0.12, 0.16, 0.5, 'paintHi');
+      for (let i = 0; i < 3; i++) sph(m, s * 0.2, 0.28, 0.0 + i * 0.18, 0.045, 'glow');
+    }
+    box(m, 0, 0.28, 0.04, 0.36, 0.12, 0.58, 'paint');
+    sph(m, 0, 0.02, -0.48, 0.22, 'accentLo', { sz: 0.7 });
+  },
+  grav(m) {
+    // gravity hammer: massive head on a reinforced shaft with orbiting mass rings
+    box(m, 0, 0, -0.34, 0.2, 0.24, 0.94, 'dark'); box(m, 0, -0.27, -0.32, 0.16, 0.34, 0.22, 'black');
+    box(m, 0, 0.05, 0.86, 1.16, 0.5, 0.62, 'paintLo'); box(m, 0, 0.05, 0.86, 0.82, 0.66, 0.44, 'paint');
+    box(m, 0, 0.05, 1.2, 0.96, 0.72, 0.16, 'dark'); box(m, 0, 0.05, 1.3, 0.56, 0.44, 0.08, 'accent');
+    for (const s of [-1, 1]) {
+      box(m, s * 0.62, 0.05, 0.86, 0.16, 0.62, 0.78, 'paintHi');
+      sph(m, s * 0.54, 0.05, 0.86, 0.2, 'glow');
+      blade(m, s * 0.72, 0.36, 0.5, 0.6, 0.14, 0.08, 'accentLo', { rx: -0.4 });
+    }
+    tor(m, 0, 0.05, 1.02, 0.68, 0.05, 'glow', { rx: PI / 2, seg: 20, tube: 5 });
+    tor(m, 0, 0.05, 1.02, 0.52, 0.03, 'accent', { rx: 1.1, rz: 0.5, seg: 18, tube: 4 });
+    cyl(m, 0, 0.05, 1.5, 0.14, 0.28, 'metalHi', { seg: 10 }); sph(m, 0, 0.05, 1.68, 0.12, 'glowHi');
+  },
+  maelstrom(m) {
+    // six-tube rotating rocket pod on a shoulder yoke
+    box(m, 0, 0, 0.04, 0.96, 0.34, 0.72, 'dark'); box(m, 0, -0.28, -0.16, 0.24, 0.34, 0.3, 'black');
+    cyl(m, 0, 0.56, 0, 0.5, 0.74, 'paintLo', { rx: PI / 2, seg: 12 });
+    tor(m, 0, 0.56, 0.36, 0.52, 0.05, 'accent', { rx: PI / 2, seg: 18, tube: 5 });
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * PI * 2, cx = Math.cos(a) * 0.29, cy = 0.56 + Math.sin(a) * 0.29;
+      cyl(m, cx, cy, 0.64, 0.14, 1.12, 'metal', { seg: 9 });
+      cyl(m, cx, cy, 1.22, 0.17, 0.14, 'dark', { seg: 9 });
+      sph(m, cx, cy, 1.32, 0.1, 'warm');
+    }
+    for (const s of [-1, 1]) {
+      box(m, s * 0.42, 0.14, 0.1, 0.24, 0.46, 0.56, 'paint');
+      sph(m, s * 0.44, 0.42, 0.2, 0.11, 'glow');
+    }
+    cyl(m, 0, 0.56, -0.42, 0.2, 0.3, 'accentLo', { rx: PI / 2, seg: 10 });
+  },
+  solaris(m) {
+    // solar blade: curved plasma edge wrapped in a corona halo
+    box(m, 0, 0, -0.36, 0.2, 0.24, 0.84, 'dark'); box(m, 0, -0.27, -0.36, 0.16, 0.34, 0.22, 'black');
+    box(m, 0, 0.06, 0.3, 1.06, 0.18, 0.24, 'accent'); sph(m, 0, 0.08, 0.36, 0.16, 'glow');
+    blade(m, 0, 0.1, 1.5, 2.25, 0.38, 0.13, 'glow'); blade(m, 0.16, 0.1, 1.42, 1.72, 0.18, 0.18, 'glowHi');
+    blade(m, -0.2, 0.1, 1.24, 1.15, 0.16, 0.12, 'warm', { rz: 0.14 });
+    tor(m, 0, 0.1, 0.76, 0.5, 0.06, 'glow', { rx: PI / 2, seg: 20, tube: 5 });
+    tor(m, 0, 0.1, 0.76, 0.36, 0.035, 'accent', { rx: PI / 2, seg: 18, tube: 4 });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; box(m, Math.cos(a) * 0.62, 0.1 + Math.sin(a) * 0.62, 0.76, 0.2, 0.07, 0.07, i % 2 ? 'glowHi' : 'accent', 0, 0, a); }
+    sph(m, 0, 0.1, 2.5, 0.14, 'glowHi'); box(m, 0, 0.06, 2.24, 0.2, 0.08, 0.34, 'glow');
+  },
+  dread(m) {
+    // battleship-grade cannon: long barrel, muzzle brake, twin recoil pistons
+    box(m, 0, 0, -0.06, 0.72, 0.64, 1.18, 'dark'); box(m, 0, -0.42, -0.22, 0.26, 0.4, 0.34, 'black');
+    box(m, 0, 0.05, -0.7, 0.56, 0.52, 0.68, 'paint'); box(m, 0, 0.4, 0.04, 0.46, 0.16, 0.86, 'paintHi');
+    cyl(m, 0, 0.05, 1.38, 0.3, 1.22, 'metal', { seg: 12 });
+    cyl(m, 0, 0.05, 2.14, 0.21, 2.28, 'metalHi', { seg: 10 });
+    box(m, 0, 0.05, 3.28, 0.66, 0.52, 0.34, 'dark'); box(m, 0, 0.05, 3.46, 0.46, 0.34, 0.08, 'glow');
+    for (const s of [-1, 1]) {
+      cyl(m, s * 0.42, -0.08, 1.12, 0.12, 1.62, 'accentLo', { seg: 9 });
+      tor(m, s * 0.42, -0.08, 1.86, 0.13, 0.035, 'accent', { rx: PI / 2, seg: 12, tube: 4 });
+      box(m, s * 0.38, 0.16, 0.42, 0.1, 0.42, 0.98, 'paintLo');
+      cyl(m, s * 0.52, 0.05, 0.02, 0.16, 0.36, 'accent', { rx: PI / 2, seg: 9 });
+    }
+    for (let i = 0; i < 3; i++) tor(m, 0, 0.05, 0.82 + i * 0.26, 0.34 - i * 0.02, 0.045, i === 1 ? 'glow' : 'accent', { rx: PI / 2, seg: 14, tube: 4 });
+    sph(m, 0, 0.46, 0.28, 0.1, 'glow');
+  },
+  stormcaller(m) {
+    // tesla shoulder array: twin arc towers flanking a charged sphere
+    box(m, 0, 0, 0.08, 1.12, 0.36, 0.86, 'dark'); box(m, 0, -0.28, -0.18, 0.26, 0.34, 0.3, 'black');
+    sph(m, 0, 0.34, 0.12, 0.34, 'glow', { slices: 10, rings: 6 });
+    tor(m, 0, 0.34, 0.12, 0.46, 0.045, 'accent', { rx: PI / 2, seg: 18, tube: 5 });
+    for (const s of [-1, 1]) {
+      box(m, s * 0.46, 0.1, 0.14, 0.32, 0.42, 0.62, 'paint');
+      for (let i = 0; i < 3; i++) {
+        const z = 0.34 + i * 0.28, r = 0.26 - i * 0.045;
+        cyl(m, s * 0.46, 0.42 + i * 0.08, z, 0.055, 0.72, 'metalHi', { seg: 8 });
+        tor(m, s * 0.46, 0.42 + i * 0.08, z + 0.2, r, 0.04, i === 1 ? 'glow' : 'accent', { rx: PI / 2, seg: 12, tube: 4 });
+        sph(m, s * 0.46, 0.42 + i * 0.08, z + 0.44, 0.1, 'glow');
+      }
+      blade(m, s * 0.6, 0.52, 0.66, 0.82, 0.14, 0.08, 'warm', { rx: 0.25, rz: s * 0.45 });
+      box(m, s * 0.38, 0.24, -0.22, 0.12, 0.36, 0.28, 'accentLo');
+      sph(m, s * 0.56, 0.3, -0.06, 0.08, 'glowHi');
+    }
+    tor(m, 0, 0.12, 0.94, 0.34, 0.045, 'glow', { rx: PI / 2, seg: 16, tube: 4 });
+    box(m, 0, 0.04, -0.5, 0.4, 0.3, 0.26, 'paintLo');
+  },
+  ragnarok(m) {
+    // back-mounted doomsday furnace engine: twin stacks, containment rings, molten core
+    box(m, 0, 0, -0.12, 1.24, 0.96, 1.18, 'dark'); box(m, 0, 0.42, -0.1, 0.86, 0.34, 0.86, 'paintLo');
+    sph(m, 0, 0.04, 0.44, 0.42, 'glow', { slices: 10, rings: 6 });
+    tor(m, 0, 0.04, 0.46, 0.54, 0.07, 'accent', { rx: PI / 2, seg: 20, tube: 6 });
+    tor(m, 0, 0.04, 0.48, 0.4, 0.045, 'glowHi', { rx: PI / 2, seg: 16, tube: 5 });
+    for (const s of [-1, 1]) {
+      cyl(m, s * 0.42, 0.34, -0.58, 0.26, 1.2, 'metal', { rx: 0.36, seg: 12 });
+      cyl(m, s * 0.42, 0.62, -0.92, 0.32, 0.34, 'dark2', { rx: 0.36, seg: 12 });
+      sph(m, s * 0.42, 0.48, -1.02, 0.24, 'glow', { sz: 0.8 });
+      for (let i = 0; i < 3; i++) tor(m, s * 0.42, 0.16 + i * 0.2, -0.38 - i * 0.14, 0.3, 0.045, i === 1 ? 'glow' : 'accent', { rx: PI / 2 - 0.36, seg: 14, tube: 4 });
+      box(m, s * 0.66, 0.02, -0.12, 0.16, 0.58, 0.82, 'paint');
+      blade(m, s * 0.74, 0.46, 0.18, 0.9, 0.2, 0.1, 'accent', { rx: 0.2, rz: s * 0.34 });
+      sph(m, s * 0.7, 0.12, 0.38, 0.12, 'warm');
+    }
+    for (let i = 0; i < 4; i++) box(m, (i - 1.5) * 0.25, 0.52, 0.0, 0.1, 0.18, 0.72, i % 2 ? 'glow' : 'dark2');
+    cyl(m, 0, 0.72, -0.22, 0.08, 0.4, 'metalHi');
+    sph(m, 0, 0.98, -0.22, 0.12, 'glowHi');
+  },
+  aether(m) {
+    // aether lance: long twin-pronged rail with a suspended crystal core and light rings
+    box(m, 0, 0, -0.1, 0.46, 0.38, 0.86, 'dark'); box(m, 0, -0.34, -0.2, 0.22, 0.38, 0.28, 'black');
+    box(m, 0, 0.02, -0.66, 0.36, 0.34, 0.46, 'paint');
+    for (const s of [-1, 1]) {
+      blade(m, s * 0.16, 0.02, 1.62, 3.1, 0.14, 0.18, 'metalHi', {});
+      box(m, s * 0.16, 0.02, 1.02, 0.12, 0.26, 1.94, 'paintHi');
+      blade(m, s * 0.32, 0.02, 2.9, 1.02, 0.2, 0.1, 'glowHi', { ry: s * 0.16 });
+      sph(m, s * 0.28, 0.02, 3.08, 0.11, 'glow');
+      sph(m, s * 0.34, 0.22, 0.44, 0.13, 'accentLo');
+      cyl(m, s * 0.34, 0.02, 0.16, 0.08, 0.86, 'accent', { rx: PI / 2, seg: 9 });
+    }
+    sph(m, 0, 0.02, 1.5, 0.17, 'glow', { sz: 1.7 });
+    for (let i = 0; i < 4; i++) tor(m, 0, 0.02, 0.6 + i * 0.4, 0.36 - i * 0.045, 0.04, i % 2 ? 'glow' : 'accent', { rx: PI / 2, seg: 16, tube: 4 });
+    blade(m, 0, 0.02, 2.24, 1.8, 0.16, 0.16, 'glowHi');
+    sph(m, 0, 0.02, 3.12, 0.13, 'glowHi');
+    box(m, 0, 0.36, 0.08, 0.16, 0.14, 0.52, 'dark'); sph(m, 0, 0.36, 0.36, 0.07, 'glow');
   }
 };
 const _weaponMeshCache = {};
@@ -272,40 +520,49 @@ function addMechToScene(scene, cam, o) {
   const upperRy = 0.055 * amp * Math.sin(phase);
   const pivot = [0, rig.hipY || 1.4, 0];
   const y = baseY + bob * sc;
-  const recL = clamp(o.recoil && o.recoil[0] ? o.recoil[0] : 0, 0, 1.5);
-  const recR = clamp(o.recoil && o.recoil[1] ? o.recoil[1] : 0, 0, 1.5);
+  const recAt = s => clamp(o.recoil && o.recoil[s] ? o.recoil[s] : 0, 0, 1.5);
+  const recL = recAt(0), recR = recAt(1), recE1 = recAt(2), recE2 = recAt(3);
   addMeshToScene(scene, cam, parts.left, { x: baseX, y, z: baseZ, yaw, scale: sc, palette: pal, rx: -stride, pivot });
   addMeshToScene(scene, cam, parts.right, { x: baseX, y, z: baseZ, yaw, scale: sc, palette: pal, rx: stride, pivot });
+  const totalRec = (recL + recR + recE1 + recE2) * 0.55;
   const upperPose = {
     x: baseX, y, z: baseZ, yaw, scale: sc, palette: pal,
-    rx: upperRx - (recL + recR) * 0.022,
-    ry: upperRy + (recL - recR) * 0.055,
-    rz: upperRz + (recR - recL) * 0.03,
+    rx: upperRx - totalRec * 0.022,
+    ry: upperRy + (recL + recE1 - recR - recE2) * 0.055,
+    rz: upperRz + (recR + recE2 - recL - recE1) * 0.03,
     pivot
   };
   addMeshToScene(scene, cam, parts.upper, upperPose);
   const torsoMesh = fittedTorsoMesh(frame, o.torso);
   if (torsoMesh) addMeshToScene(scene, cam, torsoMesh, upperPose);
+  // booster / fuel / battery / extra-limb hardware; null disables (e.g. thumbnails if desired)
+  if (o.attachments !== null) {
+    const attachMesh = buildAttachmentMesh(frame, o.attachments || DEFAULT_ATTACH);
+    if (attachMesh.length) addMeshToScene(scene, cam, attachMesh, upperPose);
+  }
   const eq = o.weapons || [];
-  for (let slot = 0; slot < 2; slot++) {
+  const slots = Math.min(MAX_SLOTS, Math.max(2, eq.length));
+  for (let slot = 0; slot < slots; slot++) {
     const wi = eq[slot]; if (wi === undefined || wi === null) continue;
     const w = WEAPONS[wi]; if (!w) continue;
-    const side = slot === 0 ? 1 : -1; // model +X faces screen-left from behind: slot 0 = LEFT hardpoint
-    const off = frameMountOffset(frame, w.mount, side);
+    // model +X faces screen-left from behind: slots 0/2 = left hardpoints, 1/3 = right hardpoints
+    const side = slot === 0 || slot === 2 ? 1 : -1;
+    const extra = slot >= 2;
+    const off = extra ? frameExtraMountOffset(frame, slot) : frameMountOffset(frame, w.mount, side);
     const q = rotXYZ([off[0], off[1] - pivot[1], off[2]], upperRx, upperRy, upperRz);
     const lx0 = q[0], ly0 = pivot[1] + q[1], lz0 = q[2];
-    const rec = slot === 0 ? recL : recR;
+    const rec = slot === 0 ? recL : slot === 1 ? recR : slot === 2 ? recE1 : recE2;
     const melee = w.behavior === 'melee';
     // melee blades lunge forward and sweep inward across the front arc; guns kick backward
     const lz = lz0 + (melee ? 0.16 * rec : -0.17 * rec), ly = ly0 + (melee ? 0.05 * rec : 0.04 * rec);
-    const lx = lx0 + (melee ? (slot === 0 ? -0.12 : 0.12) * rec : 0);
+    const lx = lx0 + (melee ? -side * 0.12 * rec : 0);
     const wx = baseX + (lx * cy + lz * sy) * sc;
     const wy = y + ly * sc;
     const wz = baseZ + (-lx * sy + lz * cy) * sc;
     addMeshToScene(scene, cam, buildWeaponMesh(w.id, !!o.lod), {
       x: wx, y: wy, z: wz, yaw, scale: sc, palette: weaponPalette(w.glow),
       rx: -0.14 * rec,
-      ry: melee ? (slot === 0 ? -1 : 1) * 0.95 * rec : 0,
+      ry: melee ? -side * 0.95 * rec : 0,
       rz: 0
     });
   }

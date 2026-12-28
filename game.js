@@ -7,17 +7,22 @@ const pad2 = n => String(n).padStart(2, '0');
 
 function defaultState() {
   return {
-    v: SAVE_VERSION, frame: DEFAULT_FRAME, paint: COLORS[0], unlocked: [W_BY_ID.pulse, W_BY_ID.arc], equipped: [W_BY_ID.pulse, W_BY_ID.arc],
-    wins: 0, damage: 0, deployed: false, credits: 1250, mode: 'hangar', room: null,
-    sector: 1, sectorsCleared: 0, victory: false, torso: 0,
-    player: { x: 0, y: 0, hp: 100 }, bots: [], shots: [], enemyShots: [], flashes: [], fx: [], slashes: [],
-    keys: {}, firing: [false, false], cd: [0, 0], move: { x: 0, y: 0 }, aim: { x: 0, y: 1 }, aimMode: 'auto', facing: 0,
-    walkPhase: 0, walkBlend: 0, recoil: [0, 0],
+    v: SAVE_VERSION, catalog: CATALOG_VERSION, frame: DEFAULT_FRAME, paint: COLORS[0],
+    unlocked: [W_BY_ID.pulse, W_BY_ID.arc], equipped: [W_BY_ID.pulse, W_BY_ID.arc],
+    wins: 0, damage: 0, deployed: false, credits: 1250, mode: 'hangar', room: null, isHost: false,
+    sector: 1, sectorsCleared: 0, victory: false, torso: 0, area: 0,
+    attachments: { ...DEFAULT_ATTACH }, ownedAttachments: [...STARTER_ATTACH], pilotGun: 0,
+    player: { x: 0, y: 0, hp: 100 }, bots: [], enemyPilots: [], shots: [], enemyShots: [], flashes: [], fx: [], slashes: [],
+    keys: {}, firing: [false, false, false, false], mouseFire: [false, false, false, false], cd: [0, 0, 0, 0], move: { x: 0, y: 0 }, aim: { x: 0, y: 1 }, aimMode: 'auto', facing: 0,
+    walkPhase: 0, walkBlend: 0, recoil: [0, 0, 0, 0], boosting: false, boostHeld: false,
+    pilot: { active: false, hp: 0, max: 70, gun: 0, cd: 0, respawn: 0, downed: false, hit: 0, walkPhase: 0, walkBlend: 0 },
+    resources: { fuel: 100, energy: 140, maxFuel: 100, maxEnergy: 140, fuelRegen: 12, energyRegen: 16, boost: 1.45, boostDrain: 1 },
     banner: null, winTimer: 0, hurt: 0, wave: 0
   };
 }
 let state = defaultState();
 const validWeapon = i => Number.isInteger(i) && i >= 0 && i < WEAPONS.length;
+const validArea = i => Number.isInteger(i) && i >= 0 && i < AREAS.length;
 const ACHIEVEMENT_RULES = {
   'First Contact': s => !!s.deployed,
   'Heavy Hitter': s => (s.damage || 0) >= 1000,
@@ -26,22 +31,71 @@ const ACHIEVEMENT_RULES = {
 };
 function hasAchievement(name, s = state) { const fn = ACHIEVEMENT_RULES[name]; return fn ? !!fn(s) : false; }
 function torsoUnlocked(i, s = state) { const t = TORSO_MODELS[i]; return !!t && (!t.achievement || hasAchievement(t.achievement, s)); }
-function torsoNamesFor(name) { return TORSO_MODELS.filter(t => t.achievement === name).map(t => t.name); }
+function torsoNamesFor(name) { return TORSO_MODELS.filter(t => t.name !== 'Stock Torso' && t.achievement === name).map(t => t.name); }
+
+/* ---------- equipment helpers ---------- */
+function currentArea() {
+  const idx = validArea(state.area) ? state.area : Math.max(0, ((state.sector || 1) - 1) % AREA_COUNT);
+  return AREAS[idx] || AREAS[0];
+}
+function attachmentFor(cat, s = state) {
+  const map = (s && s.attachments) || DEFAULT_ATTACH;
+  const a = ATTACH_BY_ID[map[cat]];
+  return a && a.cat === cat ? a : ATTACH_BY_ID[DEFAULT_ATTACH[cat]];
+}
+function maxSlotsFor(s = state) {
+  const limb = attachmentFor('limb', s);
+  return Math.min(MAX_SLOTS, 2 + Math.max(0, limb.slots || 0));
+}
+function maxSlots() { return maxSlotsFor(state); }
+function refreshStats(s = state) {
+  const boost = attachmentFor('booster', s), fuel = attachmentFor('fuel', s), batt = attachmentFor('battery', s);
+  if (!s.resources) s.resources = {};
+  const r = s.resources;
+  const prevMaxFuel = typeof r.maxFuel === 'number' ? r.maxFuel : 0;
+  const prevMaxEnergy = typeof r.maxEnergy === 'number' ? r.maxEnergy : 0;
+  r.maxFuel = Math.max(1, fuel.maxFuel || 100);
+  r.maxEnergy = Math.max(1, batt.cap || 140);
+  r.energyRegen = batt.regen || 16;
+  r.fuelRegen = 12;
+  r.boost = boost.boost || 1;
+  r.boostDrain = boost.drain || 1;
+  const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
+  if (!Number.isFinite(r.fuel) || prevMaxFuel <= 0) r.fuel = r.maxFuel;
+  else if (r.maxFuel !== prevMaxFuel) r.fuel = Math.min(r.maxFuel, r.fuel + Math.max(0, r.maxFuel - prevMaxFuel));
+  r.fuel = clampNum(r.fuel, 0, r.maxFuel);
+  if (!Number.isFinite(r.energy) || prevMaxEnergy <= 0) r.energy = r.maxEnergy;
+  else if (r.maxEnergy !== prevMaxEnergy) r.energy = Math.min(r.maxEnergy, r.energy + Math.max(0, r.maxEnergy - prevMaxEnergy));
+  r.energy = clampNum(r.energy, 0, r.maxEnergy);
+  return r;
+}
 
 function loadSave() {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
-  if (!s) return;
+  if (!s || typeof s !== 'object') return;
   const next = defaultState();
   const applyNumbers = src => {
     for (const k of ['wins', 'damage', 'credits', 'sectorsCleared']) if (typeof src[k] === 'number' && isFinite(src[k])) next[k] = Math.max(0, src[k]);
     if (typeof src.deployed === 'boolean') next.deployed = src.deployed;
     if (Number.isInteger(src.sector) && src.sector >= 1) next.sector = src.sector;
   };
-  if (s.v === SAVE_VERSION) {
+  const legacyV3 = s.v === SAVE_VERSION && (s.catalog === undefined || s.catalog < CATALOG_VERSION);
+  if (s.v === SAVE_VERSION && !legacyV3) {
     if (Number.isInteger(s.frame) && FRAMES[s.frame]) next.frame = s.frame;
     if (typeof s.paint === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.paint)) next.paint = s.paint;
     if (Array.isArray(s.unlocked)) next.unlocked = s.unlocked.filter(validWeapon);
     if (Array.isArray(s.equipped)) next.equipped = s.equipped.filter(validWeapon);
+    applyNumbers(s);
+    if (Number.isInteger(s.torso) && TORSO_MODELS[s.torso] && torsoUnlocked(s.torso, next)) next.torso = s.torso;
+    if (Number.isInteger(s.area) && AREAS[s.area]) next.area = s.area;
+  } else if (legacyV3) {
+    // v3 saves from before the expanded catalogue stored the original 8 frames / 27 weapons by index.
+    const frameId = V3_FRAME_IDS[s.frame];
+    if (frameId !== undefined && F_BY_ID[frameId] !== undefined) next.frame = F_BY_ID[frameId];
+    const remap = arr => (Array.isArray(arr) ? arr : []).map(i => V3_WEAPON_IDS[i]).filter(id => id !== undefined).map(id => W_BY_ID[id]).filter(validWeapon);
+    next.unlocked = remap(s.unlocked);
+    next.equipped = remap(s.equipped).slice(0, 2);
+    if (typeof s.paint === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.paint)) next.paint = s.paint;
     applyNumbers(s);
     if (Number.isInteger(s.torso) && TORSO_MODELS[s.torso] && torsoUnlocked(s.torso, next)) next.torso = s.torso;
   } else {
@@ -52,33 +106,63 @@ function loadSave() {
     if (typeof s.paint === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.paint)) next.paint = s.paint;
     applyNumbers(s);
     if (Number.isInteger(s.torso) && TORSO_MODELS[s.torso] && torsoUnlocked(s.torso, next)) next.torso = s.torso;
+    if (Number.isInteger(s.area) && AREAS[s.area]) next.area = s.area;
   }
+  // Attachments, pilot sidearm and area selection (present on new saves, defaults otherwise).
+  const owned = new Set(STARTER_ATTACH);
+  if (Array.isArray(s.ownedAttachments)) for (const id of s.ownedAttachments) if (ATTACH_BY_ID[id]) owned.add(id);
+  next.ownedAttachments = [...owned];
+  next.attachments = { ...DEFAULT_ATTACH };
+  if (s.attachments && typeof s.attachments === 'object') {
+    for (const cat of Object.keys(DEFAULT_ATTACH)) {
+      const a = ATTACH_BY_ID[s.attachments[cat]];
+      if (a && a.cat === cat && next.ownedAttachments.includes(a.id)) next.attachments[cat] = a.id;
+    }
+  }
+  if (Number.isInteger(s.pilotGun) && INFANTRY_GUNS[s.pilotGun]) next.pilotGun = s.pilotGun;
+  if (Number.isInteger(s.area) && AREAS[s.area]) next.area = s.area;
+  else if (legacyV3 || s.v !== SAVE_VERSION) next.area = Math.max(0, (next.sector - 1) % AREA_COUNT);
+  refreshStats(next);
+  const slotCap = maxSlotsFor(next);
   const starters = [W_BY_ID.pulse, W_BY_ID.arc];
   next.unlocked = [...new Set([...starters, ...next.unlocked.filter(validWeapon)])].sort((a, b) => a - b);
-  next.equipped = [...new Set(next.equipped.filter(i => next.unlocked.includes(i)))].slice(0, 2);
+  next.equipped = [...new Set(next.equipped.filter(i => next.unlocked.includes(i)))].slice(0, slotCap);
   if (!next.equipped.length) next.equipped = [...starters];
   state = next;
 }
 function persist() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: SAVE_VERSION, frame: state.frame, paint: state.paint, unlocked: state.unlocked, equipped: state.equipped,
-      wins: state.wins, damage: state.damage, credits: state.credits, deployed: state.deployed,
-      sector: state.sector, sectorsCleared: state.sectorsCleared, torso: state.torso
+      v: SAVE_VERSION, catalog: CATALOG_VERSION, frame: state.frame, paint: state.paint,
+      unlocked: state.unlocked, equipped: state.equipped, wins: state.wins, damage: state.damage,
+      credits: state.credits, deployed: state.deployed, sector: state.sector, sectorsCleared: state.sectorsCleared,
+      torso: state.torso, area: state.area, attachments: { ...state.attachments }, ownedAttachments: [...state.ownedAttachments],
+      pilotGun: state.pilotGun, savedAt: Date.now()
     }));
-  } catch (e) { /* storage can be unavailable in private mode */ }
+    return true;
+  } catch (e) { /* storage can be unavailable in private mode */ return false; }
 }
+let autosaveClock = 0;
+function autosaveTick(dt) {
+  autosaveClock += dt;
+  if (autosaveClock >= 1.25) { autosaveClock = 0; persist(); }
+}
+function flushSave() { persist(); }
 function toast(text) {
   const el = $('#toast'); if (!el) return; el.textContent = text; el.classList.add('show');
   clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
+function slotPrefix(slot) { return slot === 0 ? 'L' : slot === 1 ? 'R' : slot === 2 ? 'E1' : 'E2'; }
+function attachmentTag(cat) { return ATTACHMENT_CATS.find(c => c.id === cat); }
+
 function drawFrames() {
   const list = $('#moduleList'); list.innerHTML = '';
   FRAMES.forEach((f, i) => {
     const el = document.createElement('div'); el.className = 'module' + (i === state.frame ? ' selected' : '');
-    el.innerHTML = `<div class="module-icon"><img src="${THUMB_FRAME[f.id] || ''}" alt="${f.name} 3D model"></div><div><h3>${String(i + 1).padStart(2, '0')} · ${f.name} <span style="color:${f.color};font-weight:600">/ ${f.cls}</span></h3><p>${f.desc} · ${f.armor} armor / ${f.agility} agility</p></div><span class="mini-tag">${f.mark}</span>`;
-    el.title = `${f.name}: ${f.mass} · tier ${i + 1} of ${FRAMES.length} (lightest to heaviest)`;
+    el.dataset.frame = f.id;
+    el.innerHTML = `<div class="module-icon"><img src="${THUMB_FRAME[f.id] || ''}" alt="${f.name} 3D model"></div><div><h3>${String(i + 1).padStart(2, '0')} · ${f.name} <span style="color:${f.color};font-weight:600">/ ${f.cls}</span></h3><p>${f.desc} · ${f.armor} armor / ${f.agility} agility · ${f.body}</p></div><span class="mini-tag">${f.mark}</span>`;
+    el.title = `${f.name}: ${f.mass} · ${f.body} body plan · tier ${i + 1} of ${FRAMES.length} (lightest to heaviest)`;
     el.onclick = () => { state.frame = i; syncUI(); }; list.append(el);
   });
 }
@@ -96,6 +180,7 @@ function weaponMeta(w, unlocked) {
 }
 function drawWeapons() {
   const arms = $('#armory'); arms.innerHTML = '';
+  const cap = maxSlots();
   WEAPONS.forEach((w, i) => {
     const unlocked = state.unlocked.includes(i), slot = state.equipped.indexOf(i);
     const b = document.createElement('button');
@@ -103,24 +188,29 @@ function drawWeapons() {
     b.className = `weapon-pill ${slot >= 0 ? 'active' : ''} ${unlocked ? '' : 'locked'} ${w.secret ? 'secret' : ''} ${w.superb ? 'superb' : ''}`;
     b.title = unlocked ? `${w.name} · ${BEHAVIOR_LABEL[w.behavior] || 'BOLT'} (${BEHAVIOR_HINT[w.behavior] || 'single shot'}) · ${w.kind} · ${w.damage} damage · ${w.rate} ms cycle · mounts on ${w.mount} hardpoint. Click to mount/unmount.` :
       `Locked ${w.superb ? 'SUPERB' : w.secret ? 'SECRET' : ''} weapon · ${w.secret ? 'Redeem a classified code in Pilot Record.' : 'Unlock: ' + w.achievement}`;
-    b.innerHTML = `<img class="weapon-thumb" src="${THUMB_WEAPON[w.id] || ''}" alt=""><span class="wl"><span class="wn">${slot >= 0 ? (slot === 0 ? 'L' : 'R') + ' · ' : ''}${w.name}${slot >= 0 ? ' ✓' : ''}</span><span class="wm">${weaponMeta(w, unlocked)}</span></span>`;
+    b.innerHTML = `<img class="weapon-thumb" src="${THUMB_WEAPON[w.id] || ''}" alt=""><span class="wl"><span class="wn">${slot >= 0 ? slotPrefix(slot) + ' · ' : ''}${w.name}${slot >= 0 ? ' ✓' : ''}</span><span class="wm">${weaponMeta(w, unlocked)}</span></span>`;
     b.onclick = () => {
       if (!unlocked) { toast(w.secret ? `${w.superb ? 'SUPERB' : 'CLASSIFIED'} ordnance · enter the redeem code in Pilot Record.` : `Locked · unlock by completing: ${w.achievement}`); return; }
       if (slot >= 0) {
         if (state.equipped.length === 1) { toast('Keep at least one hardpoint armed.'); return; }
         state.equipped = state.equipped.filter(n => n !== i);
-      } else if (state.equipped.length < 2) state.equipped.push(i);
-      else { state.equipped[1] = i; toast(`${w.name} mounted on the RIGHT hardpoint.`); }
+      } else if (state.equipped.length < cap) state.equipped.push(i);
+      else {
+        state.equipped[cap - 1] = i;
+        toast(`${w.name} mounted on the ${SLOT_LABEL[cap - 1] || 'EXTRA'} hardpoint.`);
+      }
       syncUI();
     };
     arms.append(b);
   });
   const eq = $('#equipped');
-  eq.innerHTML = state.equipped.map((wi, slot) => {
+  const chips = state.equipped.map((wi, slot) => {
     const w = WEAPONS[wi]; if (!w) return '';
-    return `<span class="weapon-pill active ${w.superb ? 'superb' : ''}"><img class="weapon-thumb" src="${THUMB_WEAPON[w.id] || ''}" alt=""><span class="wl"><span class="wn">${slot === 0 ? 'L' : 'R'} · ${w.name}</span><span class="wm">${w.kind} · <b>${w.damage} DMG</b> · ${BEHAVIOR_LABEL[w.behavior] || 'BOLT'}</span></span></span>`;
-  }).join('') + (state.equipped.length < 2 ? '<span class="weapon-pill" style="opacity:.55"><span class="wl"><span class="wn">R · EMPTY HARDPOINT</span><span class="wm">Mount a second weapon from the armory</span></span></span>' : '');
-  $('#weaponCount').textContent = `${state.equipped.length} / 2 MOUNTED`;
+    return `<span class="weapon-pill active ${w.superb ? 'superb' : ''}"><img class="weapon-thumb" src="${THUMB_WEAPON[w.id] || ''}" alt=""><span class="wl"><span class="wn">${slotPrefix(slot)} · ${w.name}</span><span class="wm">${w.kind} · <b>${w.damage} DMG</b> · ${BEHAVIOR_LABEL[w.behavior] || 'BOLT'}</span></span></span>`;
+  });
+  for (let s = state.equipped.length; s < Math.min(cap, 2); s++) chips.push(`<span class="weapon-pill" style="opacity:.55"><span class="wl"><span class="wn">${slotPrefix(s)} · EMPTY HARDPOINT</span><span class="wm">Mount a second weapon from the armory</span></span></span>`);
+  eq.innerHTML = chips.join('');
+  $('#weaponCount').textContent = `${state.equipped.length} / ${cap} MOUNTED`;
 }
 function drawTorsos() {
   const root = $('#torsoList'); if (!root) return;
@@ -140,37 +230,135 @@ function drawTorsos() {
     root.append(b);
   });
 }
+function equipAttachment(id) {
+  const a = ATTACH_BY_ID[id]; if (!a) return false;
+  const wasOwned = state.ownedAttachments.includes(id);
+  if (!wasOwned) {
+    if (state.credits < (a.cost || 0)) { toast(`${a.name} costs ${a.cost} credits · ${a.cost - state.credits} more required.`); return false; }
+    state.credits -= a.cost;
+    state.ownedAttachments.push(id);
+    toast(`${a.name} purchased · −${a.cost} credits`);
+  }
+  state.attachments[a.cat] = id;
+  refreshStats();
+  const cap = maxSlots();
+  if (state.equipped.length > cap) state.equipped = state.equipped.slice(0, cap);
+  if (!state.equipped.length) state.equipped = [W_BY_ID.pulse, W_BY_ID.arc];
+  syncUI();
+  // Clear any unarmed extra slots so the UI reflects the trimmed loadout.
+  if (wasOwned) toast(`${a.name} equipped in the ${attachmentTag(a.cat).name.toLowerCase()} bay.`);
+  return true;
+}
+function drawAttachments() {
+  const root = $('#attachList'); if (!root) return;
+  root.innerHTML = '';
+  const maxFuel = attachmentFor('fuel').maxFuel, maxEnergy = attachmentFor('battery').cap;
+  const boost = attachmentFor('booster');
+  const summary = document.createElement('div');
+  summary.className = 'attach-summary';
+  summary.innerHTML = `<span>BOOST ×${boost.boost.toFixed(2)}</span><span>FUEL ${Math.round(maxFuel)}</span><span>CORE ${Math.round(maxEnergy)}</span><span>HARDPOINTS ${state.equipped.length}/${maxSlots()}</span>`;
+  root.append(summary);
+  for (const cat of ATTACHMENT_CATS) {
+    const wrap = document.createElement('div'); wrap.className = 'attach-cat'; wrap.dataset.cat = cat.id;
+    const head = document.createElement('div'); head.className = 'attach-head';
+    head.innerHTML = `<b>${cat.name}</b><small>${cat.hint}</small>`;
+    wrap.append(head);
+    const opts = document.createElement('div'); opts.className = 'attach-options';
+    ATTACHMENTS.filter(a => a.cat === cat.id).forEach(a => {
+      const owned = state.ownedAttachments.includes(a.id), equipped = state.attachments[cat.id] === a.id;
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.attach = a.id; b.dataset.cat = cat.id;
+      b.className = `attach-pill ${equipped ? 'selected' : ''} ${owned ? '' : 'locked'}`;
+      b.title = `${a.name} (${a.mark}) · ${a.desc}`;
+      b.innerHTML = `<span class="attach-name">${equipped ? '● ' : owned ? '○ ' : '🔒 '}${a.name}</span><span class="attach-meta">${a.mark} · ${a.desc}</span><span class="attach-state">${equipped ? 'EQUIPPED' : owned ? 'OWNED · EQUIP' : `${a.cost} CR`}</span>`;
+      b.onclick = () => equipAttachment(a.id);
+      opts.append(b);
+    });
+    wrap.append(opts); root.append(wrap);
+  }
+}
+function selectPilotGun(i) {
+  if (!Number.isInteger(i) || !INFANTRY_GUNS[i]) return;
+  state.pilotGun = i; syncUI();
+  const g = INFANTRY_GUNS[i];
+  toast(`Ejection sidearm set · ${g.name} (${g.damage} DMG, ${g.kind})`);
+}
+function drawPilotGuns() {
+  const root = $('#pilotGunList'); if (!root) return;
+  root.innerHTML = '';
+  INFANTRY_GUNS.forEach((g, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.gun = g.id; b.dataset.index = i;
+    b.className = `pilot-gun-pill ${state.pilotGun === i ? 'selected' : ''}`;
+    b.style.setProperty('--gun', g.color);
+    b.title = `${g.name} · ${g.kind} · ${g.damage} damage · ${g.rate} ms cycle · ${BEHAVIOR_LABEL[g.behavior] || 'BOLT'} · carried by your ejected pilot`;
+    b.innerHTML = `<span class="gun-dot"></span><span class="gun-meta"><b>${g.name}</b><small>${g.kind} · ${g.damage} DMG · ${BEHAVIOR_LABEL[g.behavior] || 'BOLT'}</small></span>`;
+    b.onclick = () => selectPilotGun(i);
+    root.append(b);
+  });
+}
+function selectArea(i) {
+  if (!validArea(i)) return;
+  state.area = i; syncUI();
+  const a = AREAS[i];
+  toast(`Deployment area set · ${a.name} (${a.code}) · Titan: ${a.titan}`);
+}
+function drawAreas() {
+  const root = $('#areaList'); if (!root) return;
+  root.innerHTML = '';
+  AREAS.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.area = a.id; b.dataset.index = i;
+    b.className = `area-pill ${state.area === i ? 'selected' : ''}`;
+    b.style.setProperty('--area', a.accent);
+    b.style.setProperty('--area-glow', a.glow);
+    b.title = `${a.name} (${a.code}) · ${a.cls} · ${a.desc} · Titan: ${a.titan}`;
+    b.innerHTML = `<span class="area-code">${a.code}</span><span class="area-meta"><b>${a.name}</b><small>${a.cls} · TITAN: ${a.titan}</small></span>${state.area === i ? '<span class="area-now">NEXT</span>' : ''}`;
+    b.onclick = () => selectArea(i);
+    root.append(b);
+  });
+}
 function updateFireButtons() {
+  const pilot = !!(state.pilot && state.pilot.active);
+  const pilotGun = pilot ? (INFANTRY_GUNS[state.pilot.gun] || INFANTRY_GUNS[state.pilotGun] || INFANTRY_GUNS[0]) : null;
   $$('.fire-btn').forEach(btn => {
     const slot = Number(btn.dataset.slot), wi = state.equipped[slot], w = WEAPONS[wi];
-    btn.disabled = !w;
-    btn.querySelector('.fire-weapon').textContent = w ? w.name.toUpperCase() : 'NO WEAPON';
-    btn.querySelector('.fire-sub').textContent = `${slot === 0 ? 'LEFT' : 'RIGHT'} HARDPOINT${w ? ' · ' + (BEHAVIOR_LABEL[w.behavior] || w.kind) : ''}`;
-    btn.setAttribute('aria-label', w ? `Fire ${slot === 0 ? 'left' : 'right'} weapon: ${w.name}` : `${slot === 0 ? 'Left' : 'Right'} hardpoint empty`);
+    const active = pilot ? (slot === 0 ? pilotGun : null) : w;
+    if (slot >= 2) btn.hidden = !w || slot >= maxSlots() || pilot;
+    else btn.hidden = false;
+    btn.disabled = !active;
+    btn.querySelector('.fire-slot').textContent = pilot && slot === 0 ? 'PILOT' : (slot >= 2 ? slotPrefix(slot) : slot === 0 ? 'L' : 'R');
+    btn.querySelector('.fire-weapon').textContent = active ? active.name.toUpperCase() : (slot >= 2 ? 'NO WEAPON' : 'NO WEAPON');
+    btn.querySelector('.fire-sub').textContent = pilot ? (slot === 0 ? `PILOT WEAPON · ${pilotGun.kind}` : 'EJECTED · ON FOOT') : `${SLOT_LABEL[slot] || 'EXTRA'} HARDPOINT${w ? ' · ' + (BEHAVIOR_LABEL[w.behavior] || w.kind) : ''}`;
+    btn.setAttribute('aria-label', active ? `Fire ${slot === 0 ? 'left' : slot === 1 ? 'right' : 'extra'} weapon: ${active.name}` : `${slotPrefix(slot)} hardpoint empty`);
   });
 }
 function syncUI() {
-  const f = FRAMES[state.frame], arena = state.mode === 'arena';
-  drawFrames(); drawPaint(); drawWeapons(); drawTorsos();
+  if (typeof ensureArea === 'function') ensureArea();
+  const f = FRAMES[state.frame], arena = state.mode === 'arena', area = currentArea();
+  refreshStats();
+  drawFrames(); drawPaint(); drawWeapons(); drawTorsos(); drawAttachments(); drawAreas(); drawPilotGuns();
   $('#stageName').textContent = `${f.cls} // ${f.name.toUpperCase()}`;
-  $('#stageSub').textContent = arena ? '3D ARENA · LIVE COMBAT SIMULATION' : '3D FRAME PREVIEW · HANGAR 04';
+  $('#stageSub').textContent = arena ? `3D ARENA · ${area.code} ${area.name.toUpperCase()}` : '3D FRAME PREVIEW · HANGAR 04';
   $('#frameName').textContent = f.mark;
   $('#stageMass').textContent = f.mass;
   $('#armorVal').textContent = f.armor; $('#agilityVal').textContent = f.agility;
   $('#armorBar').style.width = f.armor + '%'; $('#agilityBar').style.width = f.agility + '%';
   $('#credits').textContent = state.credits.toLocaleString();
-  $('#stateBadge').textContent = arena ? `● SECTOR ${pad2(state.sector)} · LIVE` : '● SYSTEMS NOMINAL';
+  $('#stateBadge').textContent = arena ? `● SECTOR ${pad2(state.sector)} · ${area.name.toUpperCase()} · LIVE` : '● SYSTEMS NOMINAL';
   $('#modeChip').textContent = arena ? `⚔ SECTOR ${pad2(state.sector)} · WAVE ${pad2(Math.max(1, state.wave))}/${pad2(SECTOR_WAVES)}` : '◈ ASSEMBLY MODE';
-  $('#pageKicker').textContent = arena ? `DEPLOYMENT / SECTOR ${pad2(state.sector)} · 3D FRONTIER GRID` : 'WORKSHOP / 3D LOADOUT';
+  $('#pageKicker').textContent = arena ? `DEPLOYMENT / SECTOR ${pad2(state.sector)} · ${area.code} ${area.name.toUpperCase()}` : 'WORKSHOP / 3D LOADOUT';
   $('#pageTitle').textContent = arena ? 'Hold the line.' : 'Build your machine.';
-  $('#pageDesc').textContent = arena ? 'Joystick or WASD to move · L / R buttons or Q / E to fire each hardpoint · mouse aims. Clear 5 waves and defeat the Titan boss.' :
-    'Every chassis is a bespoke 3D model. Mount two weapons on independent L / R hardpoints.';
-  $('#deployBtn').textContent = arena ? '↻  RESTART WAVE' : `▶  DEPLOY TO SECTOR ${pad2(state.sector)}`;
+  $('#pageDesc').textContent = arena ? 'Joystick or WASD to move · L / R buttons or Q / E to fire each hardpoint · Shift boosts with fuel · clear 5 waves and defeat the Titan boss.' :
+    `Every chassis has a bespoke 3D model and body plan (biped, tripod, quad). Fit boosters, fuel, batteries and extra weapon limbs · pilot ejects on foot when a frame falls.`;
+  $('#deployBtn').textContent = arena ? '↻  RESTART WAVE' : `▶  DEPLOY TO SECTOR ${pad2(state.sector)} · ${area.name.toUpperCase()}`;
   $('#aceAch').classList.toggle('locked', state.wins < 3);
   $('#strikerAch').classList.toggle('locked', state.damage < 1000);
   $('#sectorAch').classList.toggle('locked', state.sectorsCleared < 1);
   $('#stageCoords').textContent = state.room ? `SQUAD / ${state.room}` : `DESIGNATION / ${f.mark}`;
   $('#app').classList.toggle('arena-mode', arena);
+  if ($('#areaChip')) $('#areaChip').textContent = `${area.code} · ${area.name.toUpperCase()}`;
+  if ($('#sectorChip')) $('#sectorChip').textContent = `SECTOR ${pad2(state.sector)} · ${area.cls}`;
   $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === (arena ? 'arena' : 'hangar')));
   updateFireButtons();
   persist(); resizeCanvases();
@@ -213,7 +401,9 @@ function code6() { return Math.random().toString(36).slice(2, 8).toUpperCase(); 
 function peerSnapshot(type) {
   return {
     type, id: peerID, name: FRAMES[state.frame].name, paint: state.paint, x: state.player.x, y: state.player.y,
-    frame: state.frame, weapons: [...state.equipped], torso: torsoIdOf(state.torso), yaw: state.facing, seen: Date.now()
+    frame: state.frame, weapons: [...state.equipped], torso: torsoIdOf(state.torso), yaw: state.facing, seen: Date.now(),
+    area: currentArea().id, sector: state.sector, attachments: { ...state.attachments }, host: !!state.isHost,
+    ejected: !!(state.pilot && state.pilot.active), pilotGun: INFANTRY_GUNS[(state.pilot && state.pilot.active) ? state.pilot.gun : state.pilotGun]?.id || 'lancer'
   };
 }
 function broadcastPeer(type) {
@@ -271,6 +461,7 @@ function bindCoreUI() {
   });
   $('#redeemBtn').onclick = () => {
     const code = $('#redeemInput').value.trim().toLowerCase();
+    if (code === 'hesccruluf' || code === 'hesccruluf') { /* unreachable alias kept out */ }
     if (code === 'hescruluf') {
       state.unlocked = WEAPONS.map((_, i) => i);
       state.equipped = [W_BY_ID.starforge, W_BY_ID.omega];
@@ -283,4 +474,7 @@ function bindCoreUI() {
   $('#closeModal').onclick = () => $('#roomModal').classList.remove('open');
   $('#roomModal').onclick = e => { if (e.target.id === 'roomModal') $('#roomModal').classList.remove('open'); };
   $('#redeemInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#redeemBtn').click(); } });
+  window.addEventListener('pagehide', () => persist());
+  window.addEventListener('beforeunload', () => persist());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persist(); });
 }
