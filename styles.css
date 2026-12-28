@@ -10,6 +10,15 @@ button{touch-action:manipulation}
 .module-icon img{width:100%;height:100%;object-fit:cover;display:block}
 .module.selected .module-icon{box-shadow:0 0 0 1px var(--cyan),0 0 16px #5be6df44}
 
+/* sector victory debrief */
+.victory-modal{border-color:#f6d57555;box-shadow:0 25px 80px #000a,0 0 50px #f6d57514}
+.victory-modal h2{color:#fff1bf}
+.victory-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 16px}
+.victory-grid div{background:#121925;border:1px solid #ffffff12;border-radius:8px;padding:9px 10px;min-width:0}
+.victory-grid span{display:block;font-size:7px;font-weight:800;letter-spacing:.12em;color:#8791a6;margin-bottom:3px}
+.victory-grid b{font-size:15px;color:#eaf6ff;white-space:nowrap}
+@media(max-width:420px){.victory-grid{grid-template-columns:repeat(2,1fr)}}
+
 /* keep tablet layouts from overflowing when cards sit in a two-column grid */
 .rightpanel,.rightpanel .card,.bottom-row,.bottom-row .card,.weapon-grid,.weapon-pill{min-width:0}
 @media(max-width:900px) and (min-width:701px){
@@ -109,3 +118,24 @@ button{touch-action:manipulation}
   .joystick-knob{width:40px;height:40px}
   .fire-btn .fire-weapon{max-width:53px}
 }
+
+/* achievement-capped torso model selector */
+.torso-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:8px}
+.torso-pill{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);text-align:left;min-width:0;position:relative;transition:border-color .15s,background .15s,transform .1s;overflow:hidden}
+.torso-pill:hover{border-color:#52627a}
+.torso-pill:active{transform:translateY(1px)}
+.torso-pill .torso-thumb{width:48px;height:35px;flex:none;border-radius:4px;overflow:hidden;border:1px solid #ffffff18;background:#0e141e}
+.torso-pill .torso-thumb img{width:100%;height:100%;display:block;object-fit:cover}
+.torso-pill .torso-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+.torso-pill .torso-meta{padding-right:0}.torso-pill .torso-meta b{font-size:9px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e7eef8}
+.torso-pill .torso-meta small{font-size:6.5px;line-height:1.3;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.torso-pill .torso-cap{position:absolute;right:6px;bottom:4px;font-size:5.5px;font-weight:900;letter-spacing:.07em;color:#9db4c8;pointer-events:none}
+.torso-pill.selected{border-color:var(--cyan);background:#1f3038;box-shadow:inset 0 0 16px #5be6df10}
+.torso-pill.selected .torso-meta b{color:var(--cyan)}
+.torso-pill.crown{border-color:#f6d57555;background:linear-gradient(135deg,#2d2a35,#1f2630)}
+.torso-pill.crown.selected{border-color:var(--yellow);background:linear-gradient(135deg,#40384f,#26343c)}
+.torso-pill.locked .torso-thumb img{filter:grayscale(.85) brightness(.55)}
+.torso-pill.locked .torso-meta b{color:#8994a8}
+@media(max-width:1150px){.torso-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.torso-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.torso-pill{padding:6px}.torso-pill .torso-thumb{width:40px;height:30px}.torso-pill .torso-cap{display:none}.torso-pill .torso-meta b{font-size:8px}}
+@media(max-width:380px){.torso-grid{grid-template-columns:1fr}}

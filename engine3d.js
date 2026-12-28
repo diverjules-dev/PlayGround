@@ -1,6 +1,8 @@
 /* IRONCLAD 3D toolkit: tiny software renderer on Canvas 2D (no external dependencies). */
 'use strict';
 const PI = Math.PI;
+let SEG_SCALE = 1; // LOD hook: models build with reduced curved segments when < 1
+let PRIM_SEQ = 0; // tags faces by primitive so animation can split limbs cleanly
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const vAdd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const vSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -18,7 +20,7 @@ function rotXYZ(v, rx = 0, ry = 0, rz = 0) {
 
 /* ---------- geometry primitives (model space: X right, Y up, Z forward) ---------- */
 function box(m, x, y, z, w, h, d, mat, rx = 0, ry = 0, rz = 0) {
-  const hx = w / 2, hy = h / 2, hz = d / 2;
+  const g = ++PRIM_SEQ, hx = w / 2, hy = h / 2, hz = d / 2;
   const C = [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz], [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]];
   const P = C.map(p => { const q = rotXYZ(p, rx, ry, rz); return [q[0] + x, q[1] + y, q[2] + z]; });
   const N = fn => rotXYZ(fn, rx, ry, rz);
@@ -27,40 +29,40 @@ function box(m, x, y, z, w, h, d, mat, rx = 0, ry = 0, rz = 0) {
     [[5, 1, 2, 6], N([1, 0, 0])], [[0, 4, 7, 3], N([-1, 0, 0])],
     [[7, 6, 2, 3], N([0, 1, 0])], [[0, 1, 5, 4], N([0, -1, 0])]
   ];
-  for (const [idx, n] of F) m.push({ v: idx.map(i => P[i]), n, m: mat });
+  for (const [idx, n] of F) m.push({ v: idx.map(i => P[i]), n, m: mat, g });
 }
 function cyl(m, x, y, z, r, len, mat, o = {}) {
-  const seg = o.seg || 8, taper = o.taper === undefined ? 1 : o.taper, rx = o.rx || 0, ry = o.ry || 0, rz = o.rz || 0;
+  const g = ++PRIM_SEQ, seg = Math.max(5, Math.round((o.seg ? Math.min(24, o.seg) : 10) * SEG_SCALE)), taper = o.taper === undefined ? 1 : o.taper, rx = o.rx || 0, ry = o.ry || 0, rz = o.rz || 0;
   const z0 = -len / 2, z1 = len / 2, r0 = r, r1 = r * taper;
   const tf = p => { const q = rotXYZ(p, rx, ry, rz); return [q[0] + x, q[1] + y, q[2] + z]; };
   const tn = n => rotXYZ(n, rx, ry, rz);
   const ring = (rad, zz) => { const a = []; for (let i = 0; i < seg; i++) { const t = i / seg * PI * 2; a.push([Math.cos(t) * rad, Math.sin(t) * rad, zz]); } return a; };
   if (o.cap !== false) {
     const a0 = ring(r1, z1).map(tf), a1 = ring(r0, z0).map(tf).reverse();
-    m.push({ v: a0, n: tn([0, 0, 1]), m: mat }); m.push({ v: a1, n: tn([0, 0, -1]), m: mat });
+    m.push({ v: a0, n: tn([0, 0, 1]), m: mat, g }); m.push({ v: a1, n: tn([0, 0, -1]), m: mat, g });
   }
   const b0 = ring(r0, z0), b1 = ring(r1, z1);
   for (let i = 0; i < seg; i++) {
     const j = (i + 1) % seg, t = (i + 0.5) / seg * PI * 2;
-    m.push({ v: [tf(b0[i]), tf(b0[j]), tf(b1[j]), tf(b1[i])], n: tn([Math.cos(t), Math.sin(t), 0]), m: mat });
+    m.push({ v: [tf(b0[i]), tf(b0[j]), tf(b1[j]), tf(b1[i])], n: tn([Math.cos(t), Math.sin(t), 0]), m: mat, g });
   }
 }
 function sph(m, x, y, z, r, mat, o = {}) {
-  const sl = o.slices || 8, rg = o.rings || 5, sx = o.sx || 1, sy = o.sy || 1, sz = o.sz || 1;
+  const g = ++PRIM_SEQ, sl = Math.max(6, Math.round((o.slices ? Math.min(20, o.slices + 1) : 10) * SEG_SCALE)), rg = Math.max(4, Math.round((o.rings ? Math.min(12, o.rings) : 6) * SEG_SCALE)), sx = o.sx || 1, sy = o.sy || 1, sz = o.sz || 1;
   const pt = (la, lo) => [x + Math.cos(la) * Math.cos(lo) * r * sx, y + Math.sin(la) * r * sy, z + Math.cos(la) * Math.sin(lo) * r * sz];
   const nm = (la, lo) => vNorm([Math.cos(la) * Math.cos(lo) / sx, Math.sin(la) / sy, Math.cos(la) * Math.sin(lo) / sz]);
   for (let i = 0; i < rg; i++) {
     const la0 = -PI / 2 + PI * i / rg, la1 = -PI / 2 + PI * (i + 1) / rg;
     for (let j = 0; j < sl; j++) {
       const lo0 = PI * 2 * j / sl, lo1 = PI * 2 * (j + 1) / sl;
-      if (i === 0) m.push({ v: [pt(la0, (lo0 + lo1) / 2), pt(la1, lo1), pt(la1, lo0)], n: nm(la1, (lo0 + lo1) / 2), m: mat });
-      else if (i === rg - 1) m.push({ v: [pt(la0, lo0), pt(la0, lo1), pt(la1, (lo0 + lo1) / 2)], n: nm(la0, (lo0 + lo1) / 2), m: mat });
-      else m.push({ v: [pt(la0, lo0), pt(la0, lo1), pt(la1, lo1), pt(la1, lo0)], n: nm((la0 + la1) / 2, (lo0 + lo1) / 2), m: mat });
+      if (i === 0) m.push({ v: [pt(la0, (lo0 + lo1) / 2), pt(la1, lo1), pt(la1, lo0)], n: nm(la1, (lo0 + lo1) / 2), m: mat, g });
+      else if (i === rg - 1) m.push({ v: [pt(la0, lo0), pt(la0, lo1), pt(la1, (lo0 + lo1) / 2)], n: nm(la0, (lo0 + lo1) / 2), m: mat, g });
+      else m.push({ v: [pt(la0, lo0), pt(la0, lo1), pt(la1, lo1), pt(la1, lo0)], n: nm((la0 + la1) / 2, (lo0 + lo1) / 2), m: mat, g });
     }
   }
 }
 function tor(m, x, y, z, R, r, mat, o = {}) {
-  const seg = o.seg || 12, tube = o.tube || 6, rx = o.rx || 0, ry = o.ry || 0, rz = o.rz || 0;
+  const g = ++PRIM_SEQ, seg = Math.max(8, Math.round((o.seg ? Math.min(26, o.seg + 1) : 14) * SEG_SCALE)), tube = Math.max(4, Math.round((o.tube ? Math.min(9, o.tube) : 6) * Math.min(1, SEG_SCALE + 0.15))), rx = o.rx || 0, ry = o.ry || 0, rz = o.rz || 0;
   const tf = p => { const q = rotXYZ(p, rx, ry, rz); return [q[0] + x, q[1] + y, q[2] + z]; };
   const tn = n => rotXYZ(n, rx, ry, rz);
   const P = [], N = [];
@@ -75,27 +77,50 @@ function tor(m, x, y, z, R, r, mat, o = {}) {
   }
   for (let i = 0; i < seg; i++) for (let j = 0; j < tube; j++) {
     const i2 = (i + 1) % seg, j2 = (j + 1) % tube;
-    m.push({ v: [P[i][j], P[i2][j], P[i2][j2], P[i][j2]], n: N[i][j], m: mat });
+    m.push({ v: [P[i][j], P[i2][j], P[i2][j2], P[i][j2]], n: N[i][j], m: mat, g });
   }
 }
+function capsule(m, x, y, z, r, len, mat, o = {}) {
+  const start = m.length, seg = o.seg || 10, taper = o.taper === undefined ? 1 : o.taper;
+  cyl(m, x, y, z, r, len, mat, { seg, cap: false, rx: o.rx, ry: o.ry, rz: o.rz });
+  const q0 = rotXYZ([0, 0, -len / 2], o.rx || 0, o.ry || 0, o.rz || 0), q1 = rotXYZ([0, 0, len / 2], o.rx || 0, o.ry || 0, o.rz || 0);
+  sph(m, x + q0[0], y + q0[1], z + q0[2], r, mat, { slices: Math.max(6, seg - 2), rings: 4 });
+  sph(m, x + q1[0], y + q1[1], z + q1[2], r * taper, mat, { slices: Math.max(6, seg - 2), rings: 4 });
+  const g = ++PRIM_SEQ; for (let i = start; i < m.length; i++) m[i].g = g;
+}
+/* chamfered octagonal prism: rounded-armor look with a smooth beveled silhouette */
+function bevelBox(m, x, y, z, w, h, d, mat, cut = 0.16, o = {}) {
+  const g = ++PRIM_SEQ, c = Math.min(w, d) * cut, hx = w / 2, hz = d / 2, hy = h / 2;
+  const rx = o.rx || 0, ry = o.ry || 0, rz = o.rz || 0;
+  const tf = p => { const q = rotXYZ(p, rx, ry, rz); return [q[0] + x, q[1] + y, q[2] + z]; };
+  const tn = n => rotXYZ(n, rx, ry, rz);
+  const poly = [[-hx + c, -hz], [hx - c, -hz], [hx, -hz + c], [hx, hz - c], [hx - c, hz], [-hx + c, hz], [-hx, hz - c], [-hx, -hz + c]];
+  const bottom = poly.map(p => tf([p[0], -hy, p[1]])), top = poly.map(p => tf([p[0], hy, p[1]]));
+  for (let i = 0; i < 8; i++) {
+    const j = (i + 1) % 8, p0 = poly[i], p1 = poly[j], mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2;
+    m.push({ v: [bottom[i], bottom[j], top[j], top[i]], n: tn(vNorm([mx, 0, mz])), m: mat, g });
+  }
+  m.push({ v: top.slice().reverse(), n: tn([0, 1, 0]), m: mat, g });
+  m.push({ v: bottom.slice(), n: tn([0, -1, 0]), m: mat, g });
+}
 function blade(m, x, y, z, len, w, h, mat, o = {}) {
-  const rx = o.rx || 0, ry = o.ry || 0, rz = o.rz || 0, l2 = len / 2, sh = len * 0.22;
+  const g = ++PRIM_SEQ, rx = o.rx || 0, ry = o.ry || 0, rz = o.rz || 0, l2 = len / 2, sh = len * 0.22;
   const tf = p => { const q = rotXYZ(p, rx, ry, rz); return [q[0] + x, q[1] + y, q[2] + z]; };
   const ring = zz => [[w / 2, 0, zz], [0, h / 2, zz], [-w / 2, 0, zz], [0, -h / 2, zz]].map(tf);
   const a = ring(-l2), b = ring(sh), tip = tf([0, 0, l2]);
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
-    m.push({ v: [a[i], a[j], b[j], b[i]], n: vNorm(vCross(vSub(a[j], a[i]), vSub(b[i], a[i]))), m: mat, double: true });
-    m.push({ v: [b[i], b[j], tip], n: vNorm(vCross(vSub(b[j], b[i]), vSub(tip, b[i]))), m: mat, double: true });
+    m.push({ v: [a[i], a[j], b[j], b[i]], n: vNorm(vCross(vSub(a[j], a[i]), vSub(b[i], a[i]))), m: mat, double: true, g });
+    m.push({ v: [b[i], b[j], tip], n: vNorm(vCross(vSub(b[j], b[i]), vSub(tip, b[i]))), m: mat, double: true, g });
   }
-  m.push({ v: [a[0], a[1], a[2], a[3]], n: [0, 0, -1], m: mat, double: true });
+  m.push({ v: [a[0], a[1], a[2], a[3]], n: [0, 0, -1], m: mat, double: true, g });
 }
 function meshTransform(src, o = {}) {
   const sx = o.sx === undefined ? 1 : o.sx, sy = o.sy === undefined ? 1 : o.sy, sz = o.sz === undefined ? 1 : o.sz;
   const rx = o.rx || 0, ry = o.ry || 0, rz = o.rz || 0, tx = o.x || 0, ty = o.y || 0, tz = o.z || 0;
   return src.map(f => ({
     v: f.v.map(p => { const q = rotXYZ([p[0] * sx, p[1] * sy, p[2] * sz], rx, ry, rz); return [q[0] + tx, q[1] + ty, q[2] + tz]; }),
-    n: vNorm(rotXYZ(f.n, rx, ry, rz)), m: f.m, double: f.double
+    n: vNorm(rotXYZ(f.n, rx, ry, rz)), m: f.m, double: f.double, g: f.g
   }));
 }
 function gridRepeat(fn, n, cb) { for (let i = 0; i < n; i++) cb(i, i - (n - 1) / 2); }
@@ -131,6 +156,25 @@ function resolveMat(pal, role) {
   if (role && role[0] === '#') return { rgb: hexRgb(role), em: false };
   return { rgb: pal[role] || pal.metal, em: EMISSIVE.has(role) };
 }
+/* cached per-palette material + quantized shade strings: avoids thousands of string allocs per frame */
+function matInfo(pal, role) {
+  let mats = pal._mats; if (!mats) mats = pal._mats = new Map();
+  let mi = mats.get(role);
+  if (!mi) {
+    const r = resolveMat(pal, role);
+    mi = { rgb: r.rgb, em: r.em, key: role && role[0] === '#' ? role : (role || 'metal') };
+    mats.set(role, mi);
+  }
+  return mi;
+}
+function shadedColor(pal, mi, shade) {
+  let cols = pal._cols; if (!cols) cols = pal._cols = new Map();
+  const q = Math.round(shade * 40) / 40;
+  const key = mi.key + '|' + q;
+  let c = cols.get(key);
+  if (!c) { c = rgbStr(mi.rgb, q); cols.set(key, c); }
+  return c;
+}
 const LIGHT_DIR = vNorm([-0.48, 0.82, 0.3]);
 
 /* ---------- cameras, projection and scene rendering ---------- */
@@ -160,28 +204,84 @@ function addMeshToScene(scene, cam, mesh, o) {
   const x = o.x || 0, y = o.y || 0, z = o.z || 0, yaw = o.yaw || 0, sc = o.scale || 1;
   const cy = Math.cos(yaw), sy = Math.sin(yaw), pal = o.palette;
   const ex = cam.eye[0], ey = cam.eye[1], ez = cam.eye[2];
+  const fwd = cam.fwd, right = cam.right, up = cam.up, focal = cam.focal, halfW = cam.W / 2, halfH = cam.H / 2;
+  const prx = o.rx || 0, pry = o.ry || 0, prz = o.rz || 0, pivot = o.pivot || [0, 0, 0];
+  const hasLocal = !!(prx || pry || prz);
+  const staticFast = !hasLocal && !yaw && sc === 1 && !x && !y && !z;
+  const crx = Math.cos(prx), srx = Math.sin(prx), crz = Math.cos(prz), srz = Math.sin(prz), cry = Math.cos(pry), sry = Math.sin(pry);
+  const px = pivot[0], py = pivot[1], pz = pivot[2];
   for (const f of mesh) {
-    const nx0 = f.n[0], ny0 = f.n[1], nz0 = f.n[2];
+    if (staticFast) {
+      let cx = f._cx, cyy = f._cy, cz = f._cz;
+      if (cx === undefined) {
+        cx = 0; cyy = 0; cz = 0;
+        for (const p of f.v) { cx += p[0]; cyy += p[1]; cz += p[2]; }
+        const n = f.v.length; cx /= n; cyy /= n; cz /= n;
+        f._cx = cx; f._cy = cyy; f._cz = cz;
+      }
+      const nx = f.n[0], ny = f.n[1], nz = f.n[2];
+      const dx = cx - ex, dy = cyy - ey, dz = cz - ez;
+      const depth = dx * fwd[0] + dy * fwd[1] + dz * fwd[2];
+      if (depth < -200) continue;
+      const vx = -dx, vy = -dy, vz = -dz, vl = Math.hypot(vx, vy, vz) || 1;
+      const facing = (nx * vx + ny * vy + nz * vz) / vl;
+      if (!f.double && facing <= 0.001) continue;
+      // rough frustum reject for faces whose centroid is far outside the viewport
+      if (depth > 1) {
+        const sxCam = dx * right[0] + dy * right[1] + dz * right[2];
+        const syCam = dx * up[0] + dy * up[1] + dz * up[2];
+        if (Math.abs(sxCam / depth * focal) > halfW + 240 || Math.abs(syCam / depth * focal) > halfH + 240) continue;
+      }
+      const mi = matInfo(pal, f.m);
+      let diff = nx * LIGHT_DIR[0] + ny * LIGHT_DIR[1] + nz * LIGHT_DIR[2];
+      if (f.double) diff = Math.abs(diff);
+      const shade = mi.em ? 1.06 : clamp(0.37 + 0.52 * Math.max(0, diff) + Math.abs(facing) * 0.2, 0.26, 1.08);
+      scene.push({ pts: f.v, color: shadedColor(pal, mi, shade), depth, em: mi.em });
+      continue;
+    }
+    let nx0 = f.n[0], ny0 = f.n[1], nz0 = f.n[2];
+    let ax0 = f.v[0][0], ay0 = f.v[0][1], az0 = f.v[0][2];
+    if (hasLocal) {
+      if (prz) { const tx = ax0 * crz - ay0 * srz; ay0 = ax0 * srz + ay0 * crz; ax0 = tx; const nx1 = nx0 * crz - ny0 * srz; ny0 = nx0 * srz + ny0 * crz; nx0 = nx1; }
+      if (prx) { const ty = ay0 * crx - az0 * srx; az0 = ay0 * srx + az0 * crx; ay0 = ty; const ny1 = ny0 * crx - nz0 * srx; nz0 = ny0 * srx + nz0 * crx; ny0 = ny1; }
+      if (pry) { const tx = ax0 * cry + az0 * sry; az0 = -ax0 * sry + az0 * cry; ax0 = tx; const nx1 = nx0 * cry + nz0 * sry; nz0 = -nx0 * sry + nz0 * cry; nx0 = nx1; }
+    }
     const nx = nx0 * cy + nz0 * sy, ny = ny0, nz = -nx0 * sy + nz0 * cy;
     let cx = 0, cyy = 0, cz = 0, vx = null;
     for (let i = 0; i < f.v.length; i++) {
-      const p = f.v[i], X = x + (p[0] * cy + p[2] * sy) * sc, Y = y + p[1] * sc, Z = z + (-p[0] * sy + p[2] * cy) * sc;
+      const p = f.v[i]; let lx = p[0], ly = p[1], lz = p[2];
+      if (hasLocal) {
+        lx -= px; ly -= py; lz -= pz;
+        if (prz) { const tx = lx * crz - ly * srz; ly = lx * srz + ly * crz; lx = tx; }
+        if (prx) { const ty = ly * crx - lz * srx; lz = ly * srx + lz * crx; ly = ty; }
+        if (pry) { const tx = lx * cry + lz * sry; lz = -lx * sry + lz * cry; lx = tx; }
+        lx += px; ly += py; lz += pz;
+      }
+      const X = x + (lx * cy + lz * sy) * sc, Y = y + ly * sc, Z = z + (-lx * sy + lz * cy) * sc;
       vx = vx || []; vx.push([X, Y, Z]); cx += X; cyy += Y; cz += Z;
     }
     const n = f.v.length; cx /= n; cyy /= n; cz /= n;
     let view = vNorm([ex - cx, ey - cyy, ez - cz]);
     let facing = nx * view[0] + ny * view[1] + nz * view[2];
     if (!f.double && facing <= 0.001) continue;
-    const mat = resolveMat(pal, f.m);
+    const dxC = cx - ex, dyC = cyy - ey, dzC = cz - ez;
+    const depth = dxC * fwd[0] + dyC * fwd[1] + dzC * fwd[2];
+    if (depth < -200) continue;
+    if (depth > 1) {
+      const sxCam = dxC * right[0] + dyC * right[1] + dzC * right[2];
+      const syCam = dxC * up[0] + dyC * up[1] + dzC * up[2];
+      if (Math.abs(sxCam / depth * focal) > halfW + 240 || Math.abs(syCam / depth * focal) > halfH + 240) continue;
+    }
+    const mi = matInfo(pal, f.m);
     let diff = nx * LIGHT_DIR[0] + ny * LIGHT_DIR[1] + nz * LIGHT_DIR[2];
     if (f.double) diff = Math.abs(diff);
-    const shade = mat.em ? 1.06 : clamp(0.37 + 0.52 * Math.max(0, diff) + Math.abs(facing) * 0.2, 0.26, 1.08);
-    const depth = (cx - ex) * cam.fwd[0] + (cyy - ey) * cam.fwd[1] + (cz - ez) * cam.fwd[2];
-    scene.push({ pts: vx, color: rgbStr(mat.rgb, shade), depth, em: mat.em });
+    const shade = mi.em ? 1.06 : clamp(0.37 + 0.52 * Math.max(0, diff) + Math.abs(facing) * 0.2, 0.26, 1.08);
+    scene.push({ pts: vx, color: shadedColor(pal, mi, shade), depth, em: mi.em });
   }
 }
 function renderScene(ctx, cam, scene) {
   scene.sort((a, b) => b.depth - a.depth);
+  ctx.lineJoin = 'round';
   for (const item of scene) {
     const p = clipProject(cam, item.pts); if (!p) continue;
     ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]);
@@ -214,6 +314,7 @@ function drawShadow(ctx, cam, x, z, r, alpha = 0.4) {
 function drawGlow(ctx, cam, p, worldRadius, color, alpha = 0.8) {
   const s = projectPoint(cam, p); if (!s) return;
   const r = Math.max(2, worldRadius * s.s);
+  if (s.x + r < 0 || s.x - r > cam.W || s.y + r < 0 || s.y - r > cam.H) return;
   const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
   const c = Array.isArray(color) ? color : hexRgb(color);
   g.addColorStop(0, rgbStr(c, 1.2, alpha)); g.addColorStop(0.35, rgbStr(c, 1, alpha * 0.55)); g.addColorStop(1, rgbStr(c, 1, 0));

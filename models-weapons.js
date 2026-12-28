@@ -243,10 +243,13 @@ const WEAPON_BUILDERS = {
   }
 };
 const _weaponMeshCache = {};
-function buildWeaponMesh(id) {
-  if (_weaponMeshCache[id]) return _weaponMeshCache[id];
-  const m = []; (WEAPON_BUILDERS[id] || WEAPON_BUILDERS.pulse)(m);
-  _weaponMeshCache[id] = m; return m;
+function buildWeaponMesh(id, lod = false) {
+  const key = id + (lod ? '|lod' : '');
+  if (_weaponMeshCache[key]) return _weaponMeshCache[key];
+  const prev = SEG_SCALE; if (lod) SEG_SCALE = 0.55;
+  const m = [];
+  try { (WEAPON_BUILDERS[id] || WEAPON_BUILDERS.pulse)(m); } finally { SEG_SCALE = prev; }
+  _weaponMeshCache[key] = m; return m;
 }
 const _wpCache = new Map();
 function weaponPalette(glow) {
@@ -256,21 +259,61 @@ function weaponPalette(glow) {
 function addMechToScene(scene, cam, o) {
   const frame = typeof o.frame === 'number' ? FRAMES[o.frame] : o.frame;
   const sc = (o.scale || 1) * frame.scale, paint = o.paint || frame.color, accent = o.accent || frame.color;
-  addMeshToScene(scene, cam, buildFrameMesh(frame.id), { x: o.x, y: o.y || 0, z: o.z, yaw: o.yaw || 0, scale: sc, palette: makePalette(paint, accent, accent) });
+  const pal = makePalette(paint, accent, accent);
+  const yaw = o.yaw || 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const baseX = o.x || 0, baseY = o.y || 0, baseZ = o.z || 0;
+  const parts = buildFrameParts(frame.id, !!o.lod), rig = parts.rig;
+  const amp = clamp(o.walkAmp === undefined ? (o.moving ? 1 : 0) : o.walkAmp, 0, 1.4);
+  const phase = o.walk || 0;
+  const stride = Math.sin(phase) * 0.42 * amp;
+  const bob = Math.abs(Math.sin(phase)) * 0.075 * amp;
+  const upperRx = 0.028 * amp * Math.sin(phase * 2);
+  const upperRz = 0.035 * amp * Math.sin(phase);
+  const upperRy = 0.055 * amp * Math.sin(phase);
+  const pivot = [0, rig.hipY || 1.4, 0];
+  const y = baseY + bob * sc;
+  const recL = clamp(o.recoil && o.recoil[0] ? o.recoil[0] : 0, 0, 1.5);
+  const recR = clamp(o.recoil && o.recoil[1] ? o.recoil[1] : 0, 0, 1.5);
+  addMeshToScene(scene, cam, parts.left, { x: baseX, y, z: baseZ, yaw, scale: sc, palette: pal, rx: -stride, pivot });
+  addMeshToScene(scene, cam, parts.right, { x: baseX, y, z: baseZ, yaw, scale: sc, palette: pal, rx: stride, pivot });
+  const upperPose = {
+    x: baseX, y, z: baseZ, yaw, scale: sc, palette: pal,
+    rx: upperRx - (recL + recR) * 0.022,
+    ry: upperRy + (recL - recR) * 0.055,
+    rz: upperRz + (recR - recL) * 0.03,
+    pivot
+  };
+  addMeshToScene(scene, cam, parts.upper, upperPose);
+  const torsoMesh = fittedTorsoMesh(frame, o.torso);
+  if (torsoMesh) addMeshToScene(scene, cam, torsoMesh, upperPose);
   const eq = o.weapons || [];
   for (let slot = 0; slot < 2; slot++) {
     const wi = eq[slot]; if (wi === undefined || wi === null) continue;
     const w = WEAPONS[wi]; if (!w) continue;
-    const side = slot === 0 ? -1 : 1, off = frameMountOffset(frame, w.mount, side);
-    const cy = Math.cos(o.yaw || 0), sy = Math.sin(o.yaw || 0);
-    const wx = o.x + (off[0] * cy + off[2] * sy) * sc, wy = (o.y || 0) + off[1] * sc, wz = o.z + (-off[0] * sy + off[2] * cy) * sc;
-    addMeshToScene(scene, cam, buildWeaponMesh(w.id), { x: wx, y: wy, z: wz, yaw: o.yaw || 0, scale: sc, palette: weaponPalette(w.glow) });
+    const side = slot === 0 ? 1 : -1; // model +X faces screen-left from behind: slot 0 = LEFT hardpoint
+    const off = frameMountOffset(frame, w.mount, side);
+    const q = rotXYZ([off[0], off[1] - pivot[1], off[2]], upperRx, upperRy, upperRz);
+    const lx0 = q[0], ly0 = pivot[1] + q[1], lz0 = q[2];
+    const rec = slot === 0 ? recL : recR;
+    const melee = w.behavior === 'melee';
+    // melee blades lunge forward and sweep inward across the front arc; guns kick backward
+    const lz = lz0 + (melee ? 0.16 * rec : -0.17 * rec), ly = ly0 + (melee ? 0.05 * rec : 0.04 * rec);
+    const lx = lx0 + (melee ? (slot === 0 ? -0.12 : 0.12) * rec : 0);
+    const wx = baseX + (lx * cy + lz * sy) * sc;
+    const wy = y + ly * sc;
+    const wz = baseZ + (-lx * sy + lz * cy) * sc;
+    addMeshToScene(scene, cam, buildWeaponMesh(w.id, !!o.lod), {
+      x: wx, y: wy, z: wz, yaw, scale: sc, palette: weaponPalette(w.glow),
+      rx: -0.14 * rec,
+      ry: melee ? (slot === 0 ? -1 : 1) * 0.95 * rec : 0,
+      rz: 0
+    });
   }
 }
 function mechMuzzleWorld(o, slot) {
   const frame = typeof o.frame === 'number' ? FRAMES[o.frame] : o.frame;
   const sc = (o.scale || 1) * frame.scale, wi = (o.weapons || [])[slot], w = WEAPONS[wi];
-  const side = slot === 0 ? -1 : 1, off = w ? frameMountOffset(frame, w.mount, side) : [side * frame.mount.armX, frame.mount.armY, frame.mount.armZ];
+  const side = slot === 0 ? 1 : -1, off = w ? frameMountOffset(frame, w.mount, side) : [side * frame.mount.armX, frame.mount.armY, frame.mount.armZ];
   const cy = Math.cos(o.yaw || 0), sy = Math.sin(o.yaw || 0), fwd = w ? (w.mount === 'shoulder' ? 1.9 : w.mount === 'back' ? 1.3 : 2.2) : 1.8;
   const lx = off[0], ly = off[1] + (w && w.mount === 'shoulder' ? 0.25 : 0.06), lz = off[2] + fwd;
   return [o.x + (lx * cy + lz * sy) * sc, (o.y || 0) + ly * sc, o.z + (-lx * sy + lz * cy) * sc];
